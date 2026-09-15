@@ -117,6 +117,18 @@
   .grade-legend-note{margin-top:10px;text-align:center;font-size:.8rem;color:var(--ink-500);}
   .grade-legend-note strong{color:var(--blue-800);}
 
+  /* ---------- بانر الإجراء ---------- */
+  .action-bar{display:flex;align-items:center;gap:14px;border-radius:var(--radius-md);padding:14px 20px;margin-top:18px;font-weight:800;font-size:1rem;}
+  .action-bar .action-icon{font-size:1.6rem;flex-shrink:0;}
+  .action-bar .action-text{flex:1;}
+  .action-bar .action-label{font-size:.78rem;font-weight:600;opacity:.85;margin-bottom:2px;}
+  .action-bar .action-name{font-size:1.05rem;font-weight:900;}
+  .action-bar.mumtaz {background:#e8f7f0;color:#1a7c4f;border:2px solid #1a7c4f;}
+  .action-bar.jaydj  {background:#e8f2fb;color:#2166a0;border:2px solid #2980b9;}
+  .action-bar.jayd   {background:#edfaf2;color:#1e8a4a;border:2px solid #27ae60;}
+  .action-bar.maqbool{background:#fff8e1;color:#8a6200;border:2px solid #c8960a;}
+  .action-bar.doon   {background:#fdf0ef;color:#a3242a;border:2px solid #c0392b;}
+
   .certificate-btn{margin-top:20px;}
 
   .search-input-wrap{position:relative;}
@@ -477,10 +489,48 @@ function getGradeBadge(subject, value) {
   return `<span class="grade-badge ${cls}">${label}</span>`;
 }
 
+/* ---------------- حساب الإجراء بناءً على المجموع والصف ---------------- */
+function getActionInfo(cls, subjectEntries) {
+  // تحديد المجموع الكلي من الدرجات الرقمية فقط
+  const isLowerGrade = /الأول|الاول|الثان[يى]|الثالث/.test(cls || "");
+  const isUpperGrade = /الرابع|الخامس|السادس/.test(cls || "");
+  const maxTotal = isLowerGrade ? 300 : isUpperGrade ? 500 : null;
+
+  if (!maxTotal) return null;
+
+  // حساب مجموع الدرجات الرقمية (باستثناء النتيجة)
+  let sum = 0;
+  let count = 0;
+  for (const [k, v] of subjectEntries) {
+    if (k.trim() === "النتيجة") continue;
+    const n = parseFloat(v);
+    if (!isNaN(n)) { sum += n; count++; }
+  }
+  if (count === 0) return null;
+
+  const pct = (sum / maxTotal) * 100;
+
+  if      (pct >= 85) return { cls: "mumtaz",  label: "أنشطة إثرائية",  icon: "🚀", pct };
+  else if (pct >= 75) return { cls: "jaydj",   label: "رعاية وتحفيز",   icon: "💡", pct };
+  else if (pct >= 65) return { cls: "jayd",    label: "رفع كفاءة",       icon: "📈", pct };
+  else if (pct >= 50) return { cls: "maqbool", label: "رفع مستوى",       icon: "🧗", pct };
+  else                return { cls: "doon",    label: "أنشطة علاجية",   icon: "🩺", pct };
+}
+
 /* ---------------- عرض كارت النتيجة ---------------- */
 function renderResultCard(row, idx) {
   const { seat, name, cls, subjectEntries, total } = extractStudentData(row);
   const initial = escapeHtml((name || "؟").trim().charAt(0));
+  const action = getActionInfo(cls, subjectEntries);
+
+  const actionHTML = action ? `
+    <div class="action-bar ${action.cls}">
+      <span class="action-icon">${action.icon}</span>
+      <div class="action-text">
+        <div class="action-label">الإجراء المقترح · النسبة: ${action.pct.toFixed(1)}%</div>
+        <div class="action-name">${action.label}</div>
+      </div>
+    </div>` : "";
 
   return `
     <div class="result-card">
@@ -498,13 +548,14 @@ function renderResultCard(row, idx) {
 
       <div class="table-wrap">
         <table class="grades-table">
-          <thead><tr><th>المادة</th><th>الدرجة</th></tr></thead>
+          <thead><tr><th>المادة</th><th>التقدير</th></tr></thead>
           <tbody>
             ${subjectEntries.map(([k, v]) => `<tr><td class="subject-cell">${escapeHtml(k)}</td><td class="grade-cell">${getGradeBadge(k, v)}</td></tr>`).join("")}
           </tbody>
-          ${total ? `<tfoot><tr><td>المجموع الكلي</td><td>${escapeHtml(total)}</td></tr></tfoot>` : ""}
         </table>
       </div>
+
+      ${actionHTML}
 
       <button class="btn btn-gold btn-block certificate-btn" type="button" onclick="printCertificate(${idx})">
         &#128424; طباعة الشهادة
@@ -533,6 +584,7 @@ function buildCertificateHTML(row) {
   const { seat, name, cls, subjectEntries, total } = extractStudentData(row);
   const logoUrl = CONFIG.LOGO_URL || "";
   const today = new Date().toLocaleDateString("ar-EG-u-nu-latn", { year: "numeric", month: "long", day: "numeric" });
+  const action = getActionInfo(cls, subjectEntries);
 
   const useTwoColumns = subjectEntries.length > 6;
   const half = Math.ceil(subjectEntries.length / 2);
@@ -548,9 +600,9 @@ function buildCertificateHTML(row) {
       else if (/راسب|ضعيف/.test(v)) badgeClass = "cert-badge-fail";
       return `<tr><td class="cert-subject">${escapeHtml(k)}</td><td class="cert-grade ${badgeClass}">${escapeHtml(v)}</td></tr>`;
     }
-    const { label, cls } = getGradeInfo(k, v);
-    const certCls = cls ? `cert-grade-${cls}` : "";
-    const display = cls ? label : escapeHtml(v);
+    const { label, cls: gradeCls } = getGradeInfo(k, v);
+    const certCls = gradeCls ? `cert-grade-${gradeCls}` : "";
+    const display = gradeCls ? label : escapeHtml(v);
     return `<tr><td class="cert-subject">${escapeHtml(k)}</td><td class="cert-grade ${certCls}">${display}</td></tr>`;
   };
 
@@ -559,6 +611,23 @@ function buildCertificateHTML(row) {
       <tbody>${col.map(renderGradeRow).join("")}</tbody>
     </table>
   `).join("");
+
+  const actionColors = {
+    mumtaz:  { bg:"#e8f7f0", border:"#1a7c4f", color:"#1a7c4f" },
+    jaydj:   { bg:"#e8f2fb", border:"#2980b9", color:"#2166a0" },
+    jayd:    { bg:"#edfaf2", border:"#27ae60", color:"#1e8a4a" },
+    maqbool: { bg:"#fff8e1", border:"#c8960a", color:"#8a6200" },
+    doon:    { bg:"#fdf0ef", border:"#c0392b", color:"#a3242a" },
+  };
+  const ac = action ? actionColors[action.cls] : null;
+  const actionHTML = action && ac ? `
+    <div style="display:flex;align-items:center;gap:12px;background:${ac.bg};border:2px solid ${ac.border};color:${ac.color};border-radius:10px;padding:10px 18px;margin:10px auto 0;max-width:610px;font-weight:800;font-family:'Cairo',sans-serif;">
+      <span style="font-size:1.4rem;">${action.icon}</span>
+      <div>
+        <div style="font-size:.72rem;font-weight:600;opacity:.85;">الإجراء المقترح · النسبة: ${action.pct.toFixed(1)}%</div>
+        <div style="font-size:.95rem;font-weight:900;">${action.label}</div>
+      </div>
+    </div>` : "";
 
   return `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -656,7 +725,7 @@ function buildCertificateHTML(row) {
 
     <div class="cert-grades-columns">${gradesHTML}</div>
 
-    ${total ? `<div class="cert-total-bar"><span class="label">المجموع الكلي</span><span class="value">${escapeHtml(total)}</span></div>` : ""}
+    ${actionHTML}
 
     <div class="cert-footer-single">
       <div class="sign"><div class="line">ختم المدرسة</div></div>
