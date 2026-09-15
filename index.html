@@ -527,7 +527,7 @@ function renderResultCard(row, idx) {
     <div class="action-bar ${action.cls}">
       <span class="action-icon">${action.icon}</span>
       <div class="action-text">
-        <div class="action-label">الإجراء المقترح · النسبة: ${action.pct.toFixed(1)}%</div>
+        <div class="action-label">الإجراء المقترح</div>
         <div class="action-name">${action.label}</div>
       </div>
     </div>` : "";
@@ -624,7 +624,7 @@ function buildCertificateHTML(row) {
     <div style="display:flex;align-items:center;gap:12px;background:${ac.bg};border:2px solid ${ac.border};color:${ac.color};border-radius:10px;padding:10px 18px;margin:10px auto 0;max-width:610px;font-weight:800;font-family:'Cairo',sans-serif;">
       <span style="font-size:1.4rem;">${action.icon}</span>
       <div>
-        <div style="font-size:.72rem;font-weight:600;opacity:.85;">الإجراء المقترح · النسبة: ${action.pct.toFixed(1)}%</div>
+        <div style="font-size:.72rem;font-weight:600;opacity:.85;">الإجراء المقترح</div>
         <div style="font-size:.95rem;font-weight:900;">${action.label}</div>
       </div>
     </div>` : "";
