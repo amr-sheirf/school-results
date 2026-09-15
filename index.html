@@ -93,21 +93,29 @@
   table.grades-table tbody tr:hover{background:var(--gold-200);transform:translateX(-2px);}
   table.grades-table td{padding:14px 18px;font-size:1rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
   table.grades-table tbody tr td:first-child{border-radius:var(--radius-sm) 0 0 var(--radius-sm);border-right:1px solid var(--line);font-weight:700;color:var(--blue-800);}
-  table.grades-table tbody tr td:last-child{border-radius:0 var(--radius-sm) var(--radius-sm) 0;border-left:1px solid var(--line);text-align:left;font-weight:800;color:var(--ink-900);font-family:var(--font-display);}
-  table.grades-table td.grade-cell{display:flex;align-items:center;justify-content:flex-end;gap:10px;}
+  table.grades-table tbody tr td:last-child{border-radius:0 var(--radius-sm) var(--radius-sm) 0;border-left:1px solid var(--line);text-align:center;font-weight:800;color:var(--ink-900);font-family:var(--font-display);}
   table.grades-table tfoot td{background:var(--blue-800);color:var(--white);font-weight:900;font-size:1.05rem;padding:15px 18px;}
   table.grades-table tfoot td:first-child{border-radius:var(--radius-sm) 0 0 var(--radius-sm);}
   table.grades-table tfoot td:last-child{border-radius:0 var(--radius-sm) var(--radius-sm) 0;text-align:left;}
 
   /* ---------- بادج التقدير ---------- */
-  .grade-cell{display:flex;align-items:center;gap:10px;justify-content:flex-end;}
-  .grade-num{font-weight:800;font-size:1rem;color:var(--ink-900);min-width:40px;text-align:left;}
-  .grade-badge{display:inline-block;padding:4px 14px;border-radius:999px;font-weight:800;font-size:.85rem;color:#fff;white-space:nowrap;}
+  .grade-cell{text-align:center !important;}
+  .grade-badge{display:inline-block;padding:5px 18px;border-radius:999px;font-weight:800;font-size:.88rem;color:#fff;white-space:nowrap;}
   .grade-badge.mumtaz  {background:#1a7c4f;}
   .grade-badge.jaydj   {background:#2980b9;}
   .grade-badge.jayd    {background:#27ae60;}
-  .grade-badge.maqbool {background:#e0a800;color:#3a2800;}
+  .grade-badge.maqbool {background:#c8960a;}
   .grade-badge.doon    {background:#c0392b;}
+
+  /* ---------- دليل التقديرات ---------- */
+  .grade-legend{background:var(--white);border:1px solid var(--line);border-radius:var(--radius-lg);padding:22px 26px;max-width:680px;margin:0 auto 28px;box-shadow:var(--shadow-tiny);}
+  .grade-legend h3{font-size:1rem;color:var(--blue-800);margin:0 0 14px;font-weight:800;text-align:center;}
+  .grade-legend-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}
+  .grade-legend-item{display:flex;align-items:center;gap:8px;background:#f7f9fc;border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 14px;}
+  .grade-legend-item .grade-badge{font-size:.8rem;padding:3px 12px;}
+  .grade-legend-item .legend-range{font-size:.82rem;color:var(--ink-500);font-weight:600;}
+  .grade-legend-note{margin-top:10px;text-align:center;font-size:.8rem;color:var(--ink-500);}
+  .grade-legend-note strong{color:var(--blue-800);}
 
   .certificate-btn{margin-top:20px;}
 
@@ -178,6 +186,19 @@
         </div>
       </div>
       <button class="btn btn-primary btn-block" id="searchBtn">بحث عن النتيجة</button>
+    </div>
+
+    <!-- دليل التقديرات -->
+    <div class="grade-legend">
+      <h3>&#9432; دليل التقديرات</h3>
+      <div class="grade-legend-grid">
+        <div class="grade-legend-item"><span class="grade-badge mumtaz">ممتاز</span><span class="legend-range">85% فأكثر</span></div>
+        <div class="grade-legend-item"><span class="grade-badge jaydj">جيد جداً</span><span class="legend-range">من 75% إلى أقل من 85%</span></div>
+        <div class="grade-legend-item"><span class="grade-badge jayd">جيد</span><span class="legend-range">من 65% إلى أقل من 75%</span></div>
+        <div class="grade-legend-item"><span class="grade-badge maqbool">مقبول</span><span class="legend-range">من 50% إلى أقل من 65%</span></div>
+        <div class="grade-legend-item"><span class="grade-badge doon">دون المستوى</span><span class="legend-range">أقل من 50%</span></div>
+      </div>
+      <p class="grade-legend-note">&#42; <strong>التربية الدينية:</strong> النجاح من 70% — جيد (70–74%) | دون المستوى (أقل من 70%) ولا يوجد تقدير مقبول</p>
     </div>
 
     <div id="resultsState"></div>
@@ -430,27 +451,30 @@ function extractStudentData(row) {
 }
 
 /* ---------------- نظام التقدير ---------------- */
-function getGradeBadge(subject, value) {
+function getGradeInfo(subject, value) {
   const num = parseFloat(value);
-  if (isNaN(num)) return `<span class="grade-num">${escapeHtml(value)}</span>`;
+  if (isNaN(num)) return { label: escapeHtml(value), cls: "" };
 
   const isReligion = subject.includes("التربية الدينية");
 
-  let label, cls;
   if (isReligion) {
-    if      (num >= 85) { label = "ممتاز";         cls = "mumtaz";  }
-    else if (num >= 75) { label = "جيد جداً";      cls = "jaydj";   }
-    else if (num >= 70) { label = "جيد";            cls = "jayd";    }
-    else                { label = "دون المستوى";   cls = "doon";    }
+    if      (num >= 85) return { label: "ممتاز",        cls: "mumtaz"  };
+    else if (num >= 75) return { label: "جيد جداً",     cls: "jaydj"  };
+    else if (num >= 70) return { label: "جيد",           cls: "jayd"   };
+    else                return { label: "دون المستوى",  cls: "doon"   };
   } else {
-    if      (num >= 85) { label = "ممتاز";         cls = "mumtaz";  }
-    else if (num >= 75) { label = "جيد جداً";      cls = "jaydj";   }
-    else if (num >= 65) { label = "جيد";            cls = "jayd";    }
-    else if (num >= 50) { label = "مقبول";          cls = "maqbool"; }
-    else                { label = "دون المستوى";   cls = "doon";    }
+    if      (num >= 85) return { label: "ممتاز",        cls: "mumtaz"  };
+    else if (num >= 75) return { label: "جيد جداً",     cls: "jaydj"  };
+    else if (num >= 65) return { label: "جيد",           cls: "jayd"   };
+    else if (num >= 50) return { label: "مقبول",         cls: "maqbool"};
+    else                return { label: "دون المستوى",  cls: "doon"   };
   }
+}
 
-  return `<span class="grade-num">${escapeHtml(value)}</span><span class="grade-badge ${cls}">${label}</span>`;
+function getGradeBadge(subject, value) {
+  const { label, cls } = getGradeInfo(subject, value);
+  if (!cls) return `<span style="font-weight:700">${label}</span>`;
+  return `<span class="grade-badge ${cls}">${label}</span>`;
 }
 
 /* ---------------- عرض كارت النتيجة ---------------- */
@@ -518,12 +542,16 @@ function buildCertificateHTML(row) {
 
   const renderGradeRow = ([k, v]) => {
     const isResultRow = k.trim() === "النتيجة";
-    let badgeClass = "";
     if (isResultRow) {
+      let badgeClass = "";
       if (/ناجح/.test(v)) badgeClass = "cert-badge-pass";
       else if (/راسب|ضعيف/.test(v)) badgeClass = "cert-badge-fail";
+      return `<tr><td class="cert-subject">${escapeHtml(k)}</td><td class="cert-grade ${badgeClass}">${escapeHtml(v)}</td></tr>`;
     }
-    return `<tr><td class="cert-subject">${escapeHtml(k)}</td><td class="cert-grade ${badgeClass}">${escapeHtml(v)}</td></tr>`;
+    const { label, cls } = getGradeInfo(k, v);
+    const certCls = cls ? `cert-grade-${cls}` : "";
+    const display = cls ? label : escapeHtml(v);
+    return `<tr><td class="cert-subject">${escapeHtml(k)}</td><td class="cert-grade ${certCls}">${display}</td></tr>`;
   };
 
   const gradesHTML = columns.map(col => `
@@ -573,6 +601,11 @@ function buildCertificateHTML(row) {
   td.cert-grade{background:#fbf6e9;font-weight:800;color:#08284f;text-align:center;border-radius:0 6px 6px 0;border:1px solid #dcb94a;border-right:0;}
   td.cert-grade.cert-badge-pass{background:#2f7a4f;color:#fff;}
   td.cert-grade.cert-badge-fail{background:#a3242a;color:#fff;}
+  td.cert-grade.cert-grade-mumtaz {background:#1a7c4f;color:#fff;border-color:#1a7c4f;}
+  td.cert-grade.cert-grade-jaydj  {background:#2980b9;color:#fff;border-color:#2980b9;}
+  td.cert-grade.cert-grade-jayd   {background:#27ae60;color:#fff;border-color:#27ae60;}
+  td.cert-grade.cert-grade-maqbool{background:#c8960a;color:#fff;border-color:#c8960a;}
+  td.cert-grade.cert-grade-doon   {background:#c0392b;color:#fff;border-color:#c0392b;}
   .cert-total-bar{display:flex;justify-content:space-between;align-items:center;max-width:610px;margin:10px auto 0;background:#f1e2b3;border:1.5px solid #c9a227;border-radius:8px;padding:9px 22px;}
   .cert-total-bar .label{color:#a9791f;font-weight:800;font-size:.92rem;}
   .cert-total-bar .value{color:#08284f;font-weight:900;font-size:1.15rem;}
