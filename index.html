@@ -3,745 +3,624 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>الاستعلام عن نتيجة الطالب</title>
-<link rel="icon" href="https://twemoji.maxcdn.com/v/latest/72x72/1f3eb.png">
-
-<!-- ==========================================================================
-     ملف واحد مستقل بالكامل: يحتوي التصميم والكود سويًا.
-     كل حاجة محتاج تعدّلها موجودة في قسم CONFIG جوه كتلة <script> تحت.
-     ========================================================================== -->
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
-
+<meta name="app-version" content="school-results 2.0.0">
+<title>الاستعلام عن نتيجة التلميذ — مدرسة قرية 7 الابتدائية</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2308284f'/%3E%3Cpath d='M22 72V30l28-12 28 12v42' fill='none' stroke='%23dcb94a' stroke-width='7'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
-
   :root{
     --blue-900:#08284f; --blue-800:#0b376b; --blue-700:#104b8f; --blue-600:#155fa8;
     --gold-700:#a9791f; --gold-600:#c9a227; --gold-500:#dcb94a; --gold-200:#f1e2b3;
-    --white:#ffffff; --ink-900:#10233b; --ink-700:#334b67; --ink-500:#64748b;
-    --line:#dbe3ec; --success:#2f7a4f; --danger:#a3242a;
-    --font-display:'Cairo', sans-serif; --font-body:'Cairo', sans-serif;
-    --radius-sm:8px; --radius-md:14px; --radius-lg:22px;
-    --shadow-soft:0 10px 30px -14px rgba(8,40,79,.18);
-    --shadow-tiny:0 2px 8px rgba(8,40,79,.08);
-    --container:900px;
+    --white:#fff; --ink-900:#10233b; --ink-700:#334b67; --ink-500:#64748b;
+    --line:#dbe3ec; --ok:#1a7c4f; --bad:#a3242a; --mid:#b07d09;
+    --radius:14px;
+    --shadow:0 10px 30px -14px rgba(8,40,79,.18);
   }
   *,*::before,*::after{box-sizing:border-box;}
-  html{scroll-behavior:smooth;}
-  body{margin:0;font-family:var(--font-body);background:#f7f9fc;color:var(--ink-900);direction:rtl;text-align:right;line-height:1.75;-webkit-font-smoothing:antialiased;}
-  img{max-width:100%;display:block;}
-  h1,h2,h3{font-family:var(--font-display);margin:0 0 .5em;font-weight:800;color:var(--blue-800);}
+  body{margin:0;font-family:'Cairo',system-ui,sans-serif;background:#f7f9fc;color:var(--ink-900);line-height:1.7;-webkit-font-smoothing:antialiased;}
+  h1,h2,h3{margin:0 0 .4em;font-weight:800;color:var(--blue-800);}
   button,input,select{font-family:inherit;font-size:1rem;}
   :focus-visible{outline:3px solid var(--gold-600);outline-offset:2px;}
+  .container{max-width:880px;margin:0 auto;padding:0 16px;}
 
-  .container{max-width:var(--container);margin:0 auto;padding:0 20px;}
+  .gov-strip{background:var(--blue-900);color:var(--gold-200);font-size:.9rem;padding:9px 0;text-align:center;}
+  .gov-strip strong{color:var(--gold-500);}
+  .site-header{background:#fff;border-bottom:3px solid var(--gold-600);padding:20px 0 16px;text-align:center;}
+  .header-inner{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;}
+  .header-logo{width:64px;height:64px;object-fit:contain;}
+  .site-header h1{font-size:1.35rem;margin:0;}
+  .school-sub{color:var(--gold-700);font-weight:700;font-size:.95rem;margin:2px 0 0;}
 
-  .gov-strip{background:var(--blue-900);color:var(--gold-200);font-size:.92rem;padding:10px 0;text-align:center;border-bottom:1px solid rgba(220,185,74,.25);}
-  .gov-strip .container{display:flex;flex-direction:column;gap:2px;}
-  .gov-strip strong{color:var(--gold-500);font-weight:700;}
+  .section{padding:26px 0 40px;}
+  .search-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);max-width:660px;margin:0 auto 22px;}
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-weight:700;margin-bottom:6px;font-size:.95rem;}
+  .field input,.field select{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink-900);}
+  .field input:focus,.field select:focus{border-color:var(--gold-600);}
+  .suggestions{display:none;border:1px solid var(--line);border-radius:9px;margin-top:6px;max-height:260px;overflow-y:auto;background:#fff;}
+  .suggestion{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--line);text-align:right;cursor:pointer;font-size:.95rem;}
+  .suggestion:last-child{border-bottom:0;}
+  .suggestion:hover,.suggestion:focus{background:var(--gold-200);}
+  .suggestion b{font-weight:700;}
+  .suggestion span{color:var(--ink-500);font-size:.8rem;white-space:nowrap;}
 
-  .site-header{background:var(--white);border-bottom:3px solid var(--gold-600);padding:26px 0 18px;}
-  .header-inner{display:flex;align-items:center;gap:18px;justify-content:center;text-align:center;flex-wrap:wrap;}
-  .header-logo{width:80px;height:80px;flex-shrink:0;filter:drop-shadow(0 4px 10px rgba(8,40,79,.18));}
-  .header-titles h1{font-size:1.55rem;margin-bottom:2px;}
-  .header-titles .school-sub{color:var(--gold-700);font-weight:600;font-size:1rem;}
-
-  .section{padding:40px 0 60px;}
-  .section-head{margin-bottom:24px;text-align:center;}
-  .section-head h2{margin:0 0 6px;font-size:1.5rem;}
-  .section-head .sub{color:var(--ink-500);font-size:1rem;}
-
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 26px;border-radius:999px;font-weight:700;border:2px solid transparent;cursor:pointer;transition:transform .15s, box-shadow .15s, background .15s;font-size:.95rem;}
-  .btn:hover{transform:translateY(-2px);}
-  .btn-primary{background:var(--blue-700);color:var(--white);box-shadow:var(--shadow-tiny);}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 24px;border-radius:999px;font-weight:800;border:2px solid transparent;cursor:pointer;font-size:.95rem;transition:transform .15s,background .15s;}
+  .btn:hover{transform:translateY(-1px);}
+  .btn-primary{background:var(--blue-700);color:#fff;width:100%;}
   .btn-primary:hover{background:var(--blue-600);}
   .btn-gold{background:var(--gold-600);color:var(--blue-900);}
-  .btn-gold:hover{background:var(--gold-500);}
-  .btn-block{width:100%;}
+  .btn-ghost{background:#fff;border-color:var(--line);color:var(--blue-800);}
 
-  .search-card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius-lg);padding:30px;box-shadow:var(--shadow-tiny);max-width:680px;margin:0 auto 30px;}
-  .field{margin-bottom:16px;}
-  .field label{display:block;font-weight:700;margin-bottom:6px;color:var(--ink-900);font-size:1rem;}
-  .field input,.field select{width:100%;padding:14px 16px;border:1.5px solid var(--line);border-radius:var(--radius-sm);background:var(--white);color:var(--ink-900);transition:border-color .15s;}
-  .field input:focus,.field select:focus{border-color:var(--gold-600);}
-  .field-row{display:flex;gap:14px;flex-wrap:wrap;}
-  .field-row .field{flex:1;min-width:200px;}
+  .state{padding:12px 16px;border-radius:9px;font-weight:700;margin:12px auto;max-width:660px;}
+  .state.info{background:#eef4f1;color:var(--ok);border:1px solid #bfe0cd;}
+  .state.error{background:#fbeaea;color:var(--bad);border:1px solid #f0c4c4;}
+  .state.loading{background:#f7f9fc;color:var(--ink-700);border:1px solid var(--line);}
 
-  .state-msg{padding:14px 16px;border-radius:var(--radius-sm);font-weight:700;margin-top:6px;max-width:680px;margin-left:auto;margin-right:auto;}
-  .state-msg.info{background:#eef4f1;color:var(--success);border:1px solid #bfe0cd;}
-  .state-msg.error{background:#fbeaea;color:var(--danger);border:1px solid #f0c4c4;}
-  .state-msg.loading{background:#f7f9fc;color:var(--ink-700);border:1px solid var(--line);}
+  .card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);border-top:5px solid var(--gold-600);padding:20px;margin:0 auto 20px;max-width:720px;}
+  .card-head{display:flex;align-items:center;gap:14px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px dashed var(--line);flex-wrap:wrap;}
+  .avatar{width:50px;height:50px;flex:0 0 50px;border-radius:50%;background:linear-gradient(135deg,var(--blue-800),var(--blue-600));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.3rem;}
+  .card-head h2{font-size:1.15rem;margin:0 0 6px;color:var(--blue-900);}
+  .tags{display:flex;gap:8px;flex-wrap:wrap;font-size:.85rem;}
+  .tag{background:var(--gold-200);color:var(--gold-700);padding:3px 12px;border-radius:999px;font-weight:800;}
+  .tag b{font-weight:600;color:var(--ink-500);}
+  .tag.blue{background:var(--blue-800);color:#fff;}
 
+  h3.sec{font-size:.98rem;margin:18px 0 8px;color:var(--blue-800);}
   .table-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:.94rem;}
+  thead th{background:#eef2f8;color:var(--blue-900);font-size:.82rem;font-weight:800;padding:8px 10px;text-align:right;white-space:nowrap;}
+  tbody td{padding:9px 10px;border-bottom:1px solid var(--line);}
+  tbody tr:last-child td{border-bottom:0;}
+  td.num{font-weight:800;font-variant-numeric:tabular-nums;text-align:center;width:70px;}
+  td.mid{text-align:center;white-space:nowrap;}
+  .badge{display:inline-block;padding:3px 12px;border-radius:999px;font-weight:800;font-size:.8rem;color:#fff;white-space:nowrap;}
+  .badge.mumtaz{background:#1a7c4f;} .badge.jaydj{background:#2980b9;} .badge.jayd{background:#27ae60;}
+  .badge.maqbool{background:#c8960a;} .badge.daif{background:#c0392b;}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:800;white-space:nowrap;}
+  .pill.ok{background:#e7f6ee;color:var(--ok);}
+  .pill.bad{background:#fbeaea;color:var(--bad);}
+  .pill.mid{background:#fdf4dc;color:var(--mid);}
+  .pill.na{background:#f1f5f9;color:var(--ink-500);}
+  .pill.abs{background:#ece7fb;color:#5b46b8;}
 
-  /* ---------- كارت نتيجة الطالب ---------- */
-  .result-card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius-lg);padding:26px;margin-bottom:24px;box-shadow:var(--shadow-soft);border-top:5px solid var(--gold-600);animation:fadeInUp .35s ease;max-width:680px;margin-left:auto;margin-right:auto;}
-  @keyframes fadeInUp{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
-  .result-card-head{display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:18px;border-bottom:1px dashed var(--line);flex-wrap:wrap;}
-  .result-avatar{width:56px;height:56px;flex-shrink:0;border-radius:50%;background:linear-gradient(135deg, var(--blue-800), var(--blue-600));color:var(--white);display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:900;box-shadow:0 6px 16px rgba(8,40,79,.25);}
-  .result-card-info h3{margin:0 0 8px;font-size:1.25rem;color:var(--blue-900);}
-  .result-card-tags{display:flex;gap:10px;flex-wrap:wrap;}
-  .result-card-tags .tag{display:inline-flex;align-items:center;gap:6px;background:#f1e2b3;color:var(--gold-700);padding:5px 14px;border-radius:999px;font-weight:800;font-size:.9rem;}
-  .result-card-tags .tag-label{color:var(--ink-500);font-weight:600;}
-  .result-card-tags .tag-term{background:var(--blue-800);color:var(--white);}
+  .totalbar{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;background:#fbf7ea;border:1.5px solid var(--gold-600);border-radius:11px;padding:12px 16px;}
+  .totalbar .cell{flex:1 1 120px;}
+  .totalbar .k{font-size:.76rem;color:var(--gold-700);font-weight:700;}
+  .totalbar .v{font-size:1.05rem;font-weight:900;color:var(--blue-900);font-variant-numeric:tabular-nums;}
 
-  table.grades-table{width:100%;border-collapse:separate;border-spacing:0 8px;}
-  table.grades-table thead th{padding:10px 15px;text-align:right;font-size:.9rem;color:var(--ink-500);font-weight:700;}
-  table.grades-table thead th:last-child{text-align:left;}
-  table.grades-table tbody tr{background:#f7f9fc;transition:background .15s, transform .15s;}
-  table.grades-table tbody tr:hover{background:var(--gold-200);transform:translateX(-2px);}
-  table.grades-table td{padding:14px 18px;font-size:1rem;border-top:1px solid var(--line);border-bottom:1px solid var(--line);}
-  table.grades-table tbody tr td:first-child{border-radius:var(--radius-sm) 0 0 var(--radius-sm);border-right:1px solid var(--line);font-weight:700;color:var(--blue-800);}
-  table.grades-table tbody tr td:last-child{border-radius:0 var(--radius-sm) var(--radius-sm) 0;border-left:1px solid var(--line);text-align:center;font-weight:800;color:var(--ink-900);font-family:var(--font-display);}
-  table.grades-table tfoot td{background:var(--blue-800);color:var(--white);font-weight:900;font-size:1.05rem;padding:15px 18px;}
-  table.grades-table tfoot td:first-child{border-radius:var(--radius-sm) 0 0 var(--radius-sm);}
-  table.grades-table tfoot td:last-child{border-radius:0 var(--radius-sm) var(--radius-sm) 0;text-align:left;}
+  .resultbar{display:flex;align-items:center;gap:12px;margin-top:14px;padding:12px 16px;border-radius:11px;font-weight:900;}
+  .resultbar.ok{background:#e7f6ee;color:var(--ok);border:2px solid #1a7c4f;}
+  .resultbar.bad{background:#fdf0ef;color:var(--bad);border:2px solid #c0392b;}
+  .resultbar.mid{background:#fff8e1;color:#8a6200;border:2px solid #c8960a;}
+  .resultbar.na{background:#f1f5f9;color:var(--ink-700);border:2px solid var(--line);}
+  .resultbar .k{font-size:.74rem;font-weight:700;opacity:.85;}
+  .resultbar .v{font-size:1.1rem;}
 
-  /* ---------- بادج التقدير ---------- */
-  .grade-cell{text-align:center !important;}
-  .grade-badge{display:inline-block;padding:5px 18px;border-radius:999px;font-weight:800;font-size:.88rem;color:#fff;white-space:nowrap;}
-  .grade-badge.mumtaz  {background:#1a7c4f;}
-  .grade-badge.jaydj   {background:#2980b9;}
-  .grade-badge.jayd    {background:#27ae60;}
-  .grade-badge.maqbool {background:#c8960a;}
-  .grade-badge.doon    {background:#c0392b;}
+  .att{margin-top:12px;font-size:.9rem;}
+  .att .track{height:10px;background:#eef2f8;border-radius:999px;overflow:hidden;margin-top:6px;}
+  .att .fill{height:100%;background:var(--ok);}
+  .att .fill.low{background:#c0392b;}
+  .note{margin-top:12px;font-size:.88rem;color:var(--ink-700);background:#f7f9fc;border:1px solid var(--line);border-radius:9px;padding:10px 14px;}
+  .note b{color:var(--blue-800);}
+  .muted{color:var(--ink-500);font-size:.85rem;}
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .actions .btn{flex:1 1 160px;}
 
-  /* ---------- دليل التقديرات ---------- */
-  .grade-legend{background:var(--white);border:1px solid var(--line);border-radius:var(--radius-lg);padding:22px 26px;max-width:680px;margin:0 auto 28px;box-shadow:var(--shadow-tiny);}
-  .grade-legend h3{font-size:1rem;color:var(--blue-800);margin:0 0 14px;font-weight:800;text-align:center;}
-  .grade-legend-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}
-  .grade-legend-item{display:flex;align-items:center;gap:8px;background:#f7f9fc;border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 14px;}
-  .grade-legend-item .grade-badge{font-size:.8rem;padding:3px 12px;}
-  .grade-legend-item .legend-range{font-size:.82rem;color:var(--ink-500);font-weight:600;}
-  .grade-legend-note{margin-top:10px;text-align:center;font-size:.8rem;color:var(--ink-500);}
-  .grade-legend-note strong{color:var(--blue-800);}
-
-  /* ---------- بانر الإجراء ---------- */
-  .action-bar{display:flex;align-items:center;gap:14px;border-radius:var(--radius-md);padding:14px 20px;margin-top:18px;font-weight:800;font-size:1rem;}
-  .action-bar .action-icon{font-size:1.6rem;flex-shrink:0;}
-  .action-bar .action-text{flex:1;}
-  .action-bar .action-label{font-size:.78rem;font-weight:600;opacity:.85;margin-bottom:2px;}
-  .action-bar .action-name{font-size:1.05rem;font-weight:900;}
-  .action-bar.mumtaz {background:#e8f7f0;color:#1a7c4f;border:2px solid #1a7c4f;}
-  .action-bar.jaydj  {background:#e8f2fb;color:#2166a0;border:2px solid #2980b9;}
-  .action-bar.jayd   {background:#edfaf2;color:#1e8a4a;border:2px solid #27ae60;}
-  .action-bar.maqbool{background:#fff8e1;color:#8a6200;border:2px solid #c8960a;}
-  .action-bar.doon   {background:#fdf0ef;color:#a3242a;border:2px solid #c0392b;}
-
-  .certificate-btn{margin-top:20px;}
-
-  .search-input-wrap{position:relative;}
-  .suggestions-box{display:none;position:absolute;top:calc(100% + 6px);right:0;left:0;background:var(--white);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-soft);max-height:280px;overflow-y:auto;z-index:30;}
-  .suggestion-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:11px 16px;background:none;border:0;border-bottom:1px solid var(--line);text-align:right;font-family:inherit;cursor:pointer;font-size:.95rem;color:var(--ink-900);transition:background .12s;}
-  .suggestion-item:last-child{border-bottom:0;}
-  .suggestion-item:hover,.suggestion-item:focus{background:var(--gold-200);outline:none;}
-  .suggestion-name{font-weight:700;}
-  .suggestion-meta{color:var(--ink-500);font-size:.8rem;white-space:nowrap;flex-shrink:0;}
-
-  .site-footer{background:var(--blue-900);color:#cbd5e1;padding:22px 0;text-align:center;font-size:.9rem;margin-top:40px;}
-  .site-footer strong{color:var(--gold-500);}
+  .site-footer{background:var(--blue-900);color:#cbd5e1;padding:18px 0;text-align:center;font-size:.82rem;margin-top:30px;}
+  .site-footer .v{color:#94a3b8;font-size:.76rem;margin-top:4px;}
 
   @media (max-width:520px){
-    .result-card{padding:18px 16px;border-radius:var(--radius-md);}
-    .result-card-head{gap:12px;margin-bottom:16px;padding-bottom:14px;}
-    .result-avatar{width:46px;height:46px;font-size:1.2rem;}
-    .result-card-info h3{font-size:1.08rem;}
-    .result-card-tags .tag{font-size:.82rem;padding:4px 11px;}
-    table.grades-table td{padding:11px 12px;font-size:.92rem;}
-    table.grades-table thead th{padding:8px 12px;font-size:.82rem;}
-    .search-card{padding:22px 18px;}
+    .site-header h1{font-size:1.15rem;}
+    .card{padding:14px;}
+    table{font-size:.88rem;}
+    thead th,tbody td{padding:7px 6px;}
+    td.num{width:52px;}
+    .act{display:none;}
+  }
+  .print-head{display:none;}
+  @media print{
+    body{background:#fff;}
+    .print-head{display:block;text-align:center;border-bottom:2px solid #c9a227;padding-bottom:10px;margin-bottom:12px;}
+    .print-head .m{font-size:.78rem;color:#08284f;font-weight:700;}
+    .print-head .d{font-size:.72rem;color:#334b67;}
+    .print-head .s{font-size:1.05rem;font-weight:900;color:#08284f;margin-top:2px;}
+    .print-head .t{display:inline-block;margin-top:6px;padding:2px 16px;border:1px solid #c9a227;border-radius:999px;color:#a9791f;font-size:.8rem;font-weight:800;}
+    .no-print{display:none !important;}
+    .card{box-shadow:none;border:1px solid #999;max-width:100%;page-break-inside:avoid;}
+    .site-footer{display:none;}
   }
 </style>
 </head>
 <body>
 
-<div class="gov-strip">
-  <div class="container">
-    <span><strong id="ministryText"></strong></span>
-    <span id="departmentText"></span>
-  </div>
+<div class="gov-strip no-print">
+  <div class="container"><strong id="ministryText"></strong> — <span id="departmentText"></span></div>
 </div>
 
-<header class="site-header">
+<header class="site-header no-print">
   <div class="container header-inner">
-    <img class="header-logo" id="schoolLogo" alt="شعار المدرسة">
-    <div class="header-titles">
+    <img class="header-logo" id="schoolLogo" alt="">
+    <div>
       <h1 id="schoolNameText"></h1>
-      <p class="school-sub">الاستعلام الإلكتروني عن نتيجة الطالب</p>
+      <p class="school-sub">الاستعلام الإلكتروني عن نتيجة التلميذ</p>
     </div>
   </div>
 </header>
 
-<section class="section">
+<main class="section">
   <div class="container">
-    <div class="section-head">
-      <h2>الاستعلام عن نتيجة الطالب</h2>
-      <p class="sub">ابحث برقم جلوس الطالب أو باسمه لعرض الدرجات</p>
-    </div>
 
-    <div class="search-card">
-      <div class="field-row">
-        <div class="field" style="flex:1;">
-          <label for="searchType">البحث بواسطة</label>
-          <select id="searchType">
-            <option value="seat">رقم الجلوس</option>
-            <option value="name">اسم الطالب</option>
-          </select>
-        </div>
+    <div class="search-card no-print">
+      <div class="field">
+        <label for="searchType">البحث بواسطة</label>
+        <select id="searchType">
+          <option value="seat">رقم الجلوس</option>
+          <option value="name">اسم التلميذ</option>
+        </select>
       </div>
       <div class="field">
         <label for="searchValue" id="searchLabel">أدخل رقم الجلوس</label>
-        <div class="search-input-wrap">
-          <input type="text" id="searchValue" placeholder="مثال: 1023" inputmode="numeric" autocomplete="off">
-          <div id="nameSuggestions" class="suggestions-box"></div>
-        </div>
+        <input type="text" id="searchValue" placeholder="مثال: 1023" inputmode="numeric" autocomplete="off">
+        <div class="suggestions" id="suggestions"></div>
       </div>
-      <button class="btn btn-primary btn-block" id="searchBtn">بحث عن النتيجة</button>
+      <button class="btn btn-primary" id="searchBtn" type="button">بحث عن النتيجة</button>
     </div>
 
-    <!-- دليل التقديرات -->
-    <div class="grade-legend">
-      <h3>&#9432; دليل التقديرات</h3>
-      <div class="grade-legend-grid">
-        <div class="grade-legend-item"><span class="grade-badge mumtaz">ممتاز</span><span class="legend-range">85% فأكثر</span></div>
-        <div class="grade-legend-item"><span class="grade-badge jaydj">جيد جداً</span><span class="legend-range">من 75% إلى أقل من 85%</span></div>
-        <div class="grade-legend-item"><span class="grade-badge jayd">جيد</span><span class="legend-range">من 65% إلى أقل من 75%</span></div>
-        <div class="grade-legend-item"><span class="grade-badge maqbool">مقبول</span><span class="legend-range">من 50% إلى أقل من 65%</span></div>
-        <div class="grade-legend-item"><span class="grade-badge doon">دون المستوى</span><span class="legend-range">أقل من 50%</span></div>
-      </div>
-      <p class="grade-legend-note">&#42; <strong>التربية الدينية:</strong> النجاح من 70% — جيد (70–74%) | دون المستوى (أقل من 70%) ولا يوجد تقدير مقبول</p>
-    </div>
-
-    <div id="resultsState"></div>
-    <div id="resultsOutput"></div>
+    <div id="stateBox"></div>
+    <div id="results"></div>
   </div>
-</section>
+</main>
 
 <footer class="site-footer">
   <div class="container">
-    <span id="footerSchoolName"></span> — <strong>الاستعلام الإلكتروني عن النتائج</strong>
+    <div id="footerSchool"></div>
+    <div class="v" id="footerVersion"></div>
   </div>
 </footer>
 
 <script>
 /* =========================================================================
-   قسم الإعدادات — عدّل القيم دي حسب مدرستك
+   إعدادات الصفحة — كل اللي محتاج يتغير هنا
    ========================================================================= */
-const CONFIG = {
+var CONFIG = {
+  SHEET_ID: "15BfAcprwjyMx2qMfA1R1B8RA74G9WhDzRHW73voRBAw",
+  SHEET_NAME: "natiga",          // اسم التاب داخل الشيت
   SCHOOL: {
-    ministry:   "مديرية التربية والتعليم بكفر الشيخ",
+    ministry: "مديرية التربية والتعليم بكفر الشيخ",
     department: "إدارة الحامول التعليمية",
-    name:       "مدرسة قرية 7 الابتدائية"
+    name: "مدرسة قرية 7 الابتدائية"
   },
-
-  // شعار المدرسة (رابط صورة مباشر). اتركه فارغًا "" لإخفاء الشعار.
-  LOGO_URL: "https://raw.githubusercontent.com/amr-sheirf/qaria7-primary/main/assets/img/logo.png",
-
-  // رابط ملف CSV المنشور من شيت النتائج (جوجل شيت > نشر على الويب > CSV)
-  RESULTS_CSV_URL: "https://docs.google.com/spreadsheets/d/e/2PACX-1vQvJmmLJSroyo-OzSIcRtnxm5C0Rc7HJRgilCOf82u-QVEJQKlYhlyMp6LSYj1uf3pM8jIWYCZzmZeA/pub?gid=704149059&single=true&output=csv",
-
-  // الفصل الدراسي الحالي المعروض في النتيجة والشهادة: "1" أو "2" أو "" لإخفائه
-  CURRENT_TERM: "1"
+  LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
+  ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
+  VERSION: "2.0.0"
 };
 /* ========================================================================= */
 
-let RESULTS_CACHE = null;
-let CURRENT_MATCHES = [];
+/* ---- قواعد النتيجة: نفس قواعد تطبيق الامتحانات ---- */
+var SCALE = [
+  { min: 85, label: "ممتاز",    act: "أنشطة إثرائية" },
+  { min: 75, label: "جيد جدًا", act: "رعاية وتحفيز" },
+  { min: 65, label: "جيد",      act: "رفع كفاءة" },
+  { min: 50, label: "مقبول",    act: "رفع مستوى" },
+  { min: 0,  label: "ضعيف",     act: "أنشطة علاجية" }
+];
+var BADGE = { "ممتاز":"mumtaz", "جيد جدًا":"jaydj", "جيد":"jayd", "مقبول":"maqbool", "ضعيف":"daif" };
 
-function escapeHtml(str) {
-  if (str === null || str === undefined) return "";
-  return String(str).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+/* كل مادة من 100 — النهاية الصغرى 50 إلا الدين 70 */
+function minFor(name){ return /دين/.test(String(name||"")) ? 70 : 50; }
+
+/* خطة المواد لكل صف: أول وتاني وتالت = 3 مواد في المجموع، رابع وخامس وسادس = 5 مواد */
+function planFor(grade){
+  var g = String(grade||"");
+  if (/الاول|الأول|الثانى|الثاني|الثالث/.test(g)) return { level:"low",  counted:["ar","ma","en"], name:"الصفوف الأول والثاني والثالث" };
+  if (/الرابع|الخامس|السادس/.test(g))            return { level:"high", counted:["ar","ma","en","sc","so"], name:"الصفوف الرابع والخامس والسادس" };
+  return { level:"unknown", counted:["ar","ma","en","sc","so"], name:"صف غير محدد" };
+}
+function subjKey(name){
+  var n = String(name||"").replace(/[\u0640\u064B-\u0652]/g,"");   // شيل التطويل والتشكيل قبل المطابقة
+  if (/عرب/.test(n)) return "ar";
+  if (/رياض/.test(n)) return "ma";
+  if (/انجليز|إنجليز|انجلش|إنجلش/.test(n)) return "en";
+  if (/علوم/.test(n)) return "sc";
+  if (/دراس/.test(n)) return "so";
+  if (/دين/.test(n)) return "re";
+  if (/توكاتسو/.test(n)) return "to";
+  if (/ict|تكنولوجيا/i.test(n)) return "ic";
+  return "x:" + n;
 }
 
-function readField(item, ...keys) {
-  for (const k of keys) if (item[k]) return item[k];
-  return "";
+/* ---- أدوات نص وأرقام ---- */
+function esc(v){ return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function clean(v){ return String(v==null?"":v).replace(/[\u200e\u200f]/g,"").trim(); }
+function dispName(v){ return clean(v).replace(/\u0640/g,"").replace(/\s+/g," ").trim(); }
+function toAscii(s){
+  return String(s||"").replace(/[\u0660-\u0669]/g,function(d){return String(d.charCodeAt(0)-0x0660);})
+                      .replace(/[\u06F0-\u06F9]/g,function(d){return String(d.charCodeAt(0)-0x06F0);});
+}
+function isAbsent(v){ var s = clean(v); return s === "غ" || s === "غائب" || s === "غايب"; }
+function toNum(v){
+  if (v === null || v === undefined) return null;
+  if (typeof v === "number") return isFinite(v) ? v : null;
+  var s = toAscii(clean(v)).replace(/%/g,"").replace(/,/g,".").replace(/\s/g,"");
+  if (s === "" || s === "-" || s === "—") return null;
+  if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+  return parseFloat(s);
+}
+function fmt(n){ if (n === null || n === undefined || !isFinite(n)) return "—"; return (Math.round(n*100)/100).toString(); }
+function band(pct){ for (var i=0;i<SCALE.length;i++) if (pct + 1e-9 >= SCALE[i].min) return SCALE[i]; return SCALE[SCALE.length-1]; }
+function bandLabel(pct){ return (pct===null||!isFinite(pct)) ? "" : band(pct).label; }
+function bandAct(pct){ return (pct===null||!isFinite(pct)) ? "" : band(pct).act; }
+function normName(s){
+  return clean(s).replace(/[\u064B-\u0652\u0670]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/\s+/g," ");
 }
 
-function setState(el, type, message) {
-  el.innerHTML = `<div class="state-msg ${type}">${message}</div>`;
+/* ---- حالة الصفحة ---- */
+var ROWS = null;          // صفوف الشيت
+var COLS = null;          // خريطة الأعمدة
+var LOADING = false;
+var LOADED_AT = null;
+
+/* ---- تحميل الشيت عن طريق gviz (JSONP) ---- */
+window.google = { visualization: { Query: { setResponse: function(res){ onSheet(res); } } } };
+
+function loadSheet(cb){
+  if (ROWS) { cb(null); return; }
+  if (LOADING) { return; }
+  LOADING = true;
+  var done = false;
+  function fail(msg){ if (done) return; done = true; LOADING = false; cb(msg); }
+  var url = "https://docs.google.com/spreadsheets/d/" + CONFIG.SHEET_ID +
+            "/gviz/tq?tqx=out:json&sheet=" + encodeURIComponent(CONFIG.SHEET_NAME) + "&_=" + Date.now();
+  var sc = document.createElement("script");
+  sc.src = url;
+  sc.onerror = function(){ fail("unreachable"); };
+  window.__sheetOk = function(){ done = true; LOADING = false; cb(null); };
+  document.head.appendChild(sc);
+  setTimeout(function(){ if (!done) fail("timeout"); }, 15000);
 }
 
-async function fetchSheetCSV(url) {
-  if (!url) throw new Error("CONFIG_NOT_SET");
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error("HTTP_" + res.status);
-  const text = await res.text();
-  const parsed = Papa.parse(text.trim(), { header: true, skipEmptyLines: true });
-  return parsed.data.map(row => {
-    const clean = {};
-    Object.keys(row).forEach(k => { clean[k.trim()] = (row[k] ?? "").toString().trim(); });
-    return clean;
+function onSheet(res){
+  try {
+    if (!res || res.status !== "ok" || !res.table) { window.__sheetFail && window.__sheetFail(); return; }
+    var table = res.table;
+    var cols = table.cols.map(function(c){ return { label: clean(c && c.label), type: c && c.type }; });
+    var raw  = (table.rows || []).map(function(r){
+      return (r.c || []).map(function(c){ return c ? c.v : null; });
+    });
+    COLS = mapColumns(cols);
+    ROWS = raw.map(function(cells){ return rowObject(cells); })
+              .filter(function(o){ return o && (o.name || o.seat); });
+    LOADED_AT = new Date();
+    if (window.__sheetOk) window.__sheetOk();
+  } catch (e) {
+    if (window.__sheetFail) window.__sheetFail();
+  }
+}
+
+/* ---- خريطة الأعمدة من عناوين الشيت (مش من أماكنها) ---- */
+function mapColumns(cols){
+  var map = { subjects: [], name:-1, seat:-1, klass:-1, sheetResult:-1, total:-1, totalGrade:-1, totalAct:-1, att:-1 };
+  var section = "in";
+  cols.forEach(function(c, i){
+    var L = c.label;
+    if (!L) return;
+    if (/لا\s*تضاف\s*للمجموع/.test(L)) section = "out";
+    else if (/تضاف\s*للمجموع/.test(L)) section = "in";
+
+    if (/اسم/.test(L) && map.name < 0) { map.name = i; return; }
+    if (/جلوس/.test(L) && map.seat < 0) { map.seat = i; return; }
+    if (/^الصف$|^الصف\s/.test(L) && map.klass < 0) { map.klass = i; return; }
+    if (/نتيجة\s*التلميذ/.test(L) && map.sheetResult < 0) { map.sheetResult = i; return; }
+    if (/المجموع\s*الكلى|المجموع\s*الكلي/.test(L) && map.total < 0) { map.total = i; return; }
+    if (/التقدير\s*العام/.test(L) && map.totalGrade < 0) { map.totalGrade = i; return; }
+    if (/الإجراء\s*العام/.test(L) && map.totalAct < 0) { map.totalAct = i; return; }
+    if (/حضور/.test(L) && map.att < 0) { map.att = i; return; }
+
+    // عمود مادة: اسم المادة + المجموع  |  أو مادة خارج المجموع (اجتاز/لم يجتز)
+    if (/المجموع$/.test(L) || /اجتاز/.test(L)) {
+      var name = L.replace(/^مواد\s*اساسية\s*(لا\s*)?تضاف\s*للمجموع\s*/,"")
+                  .replace(/\s*المجموع$/,"")
+                  .replace(/\s*اجتاز\/لم\s*يجتز$/,"")
+                  .trim();
+      if (name) map.subjects.push({ idx:i, name:name, kind: /اجتاز/.test(L) ? "passfail" : "mark", section: section });
+    }
   });
+  // لو الشيت مش متقسم أقسام، نعتبر أي مادة في المجموع إلا اللي اسمها من المواد الخارجية
+  map.subjects.forEach(function(s){
+    var k = subjKey(s.name);
+    if (["re","to","ic"].indexOf(k) >= 0) s.outside = true;
+    else s.outside = (s.section === "out");
+  });
+  return map;
 }
 
-function termLabel() {
-  if (CONFIG.CURRENT_TERM === "2") return "نتيجة الفصل الدراسي الثاني";
-  if (CONFIG.CURRENT_TERM === "1") return "نتيجة الفصل الدراسي الأول";
-  return "";
+function rowObject(cells){
+  if (!COLS) return null;
+  var o = { name: clean(cells[COLS.name]), seat: clean(cells[COLS.seat]), klass: clean(cells[COLS.klass]),
+            sheetResult: clean(cells[COLS.sheetResult]), att: toNum(cells[COLS.att]), subjects: {} };
+  o.seat = toAscii(o.seat).replace(/\.0+$/,"");
+  COLS.subjects.forEach(function(s){
+    var v = cells[s.idx];
+    o.subjects[s.name] = { name:s.name, key:subjKey(s.name), outside:s.outside, kind:s.kind,
+                           raw:v, num: toNum(v), absent: isAbsent(v) };
+  });
+  return o;
 }
 
-function renderHeaderInfo() {
-  const s = CONFIG.SCHOOL;
-  document.getElementById("ministryText").textContent = s.ministry;
-  document.getElementById("departmentText").textContent = s.department;
-  document.getElementById("schoolNameText").textContent = s.name;
-  document.getElementById("footerSchoolName").textContent = s.name;
-  const logo = document.getElementById("schoolLogo");
-  if (CONFIG.LOGO_URL) {
-    logo.src = CONFIG.LOGO_URL;
-    logo.onerror = () => { logo.style.display = "none"; };
+/* ---- الحساب ---- */
+function calc(o){
+  var plan = planFor(o.klass);
+  var counted = [], others = [], notInPlan = [];
+  Object.keys(o.subjects).forEach(function(n){
+    var s = o.subjects[n];
+    if (plan.counted.indexOf(s.key) >= 0) counted.push(s);
+    else if (s.outside) others.push(s);
+    else if (s.num !== null || s.absent) others.push(s);   // رصد موجود لكن مش في خطة الصف
+    else notInPlan.push(s);
+  });
+
+  var total = 0, max = 0, missing = 0, absentCount = 0, fails = [], rows = [];
+  counted.forEach(function(s){
+    var min = minFor(s.name), pct = null, status = "", pass = null;
+    max += 100;                        // النهاية العظمى لكل مادة 100 دايمًا
+    if (s.absent) { status = "غايب"; absentCount++; }
+    else if (s.num === null) { status = "غير مكتمل"; missing++; }
+    else {
+      pct = s.num;
+      pass = s.num + 1e-9 >= min;
+      status = pass ? "ناجح" : "دون المستوى";
+      if (!pass) fails.push(s.name);
+      total += s.num;
+    }
+    rows.push({ s:s, min:min, pass:pass, status:status, grade: s.num===null? "" : bandLabel(s.num), act: s.num===null? "" : bandAct(s.num) });
+  });
+
+  var pctTotal = max ? total / max * 100 : null;
+  var result;
+  if (!counted.length) result = "غير مكتمل";
+  else if (missing) result = "غير مكتمل";
+  else if (absentCount === counted.length) result = "غايب";
+  else if (pctTotal !== null && pctTotal + 1e-9 < 50) result = "برنامج علاجي";
+  else result = "ناجح";
+
+  var attFail = false;
+  if (o.att !== null && o.att + 1e-9 < CONFIG.ATT_MIN && (result === "ناجح")) { result = "راسب بسبب نسبة الحضور"; attFail = true; }
+
+  var known = (pctTotal !== null && !missing);   // التقدير العام مايظهرش والنتيجة ناقصة
+  return { plan:plan, rows:rows, others:others, notInPlan:notInPlan, total:total, max:max,
+           pct:pctTotal, grade: known? bandLabel(pctTotal) : "", act: known? bandAct(pctTotal) : "",
+           result:result, fails:fails, missing:missing, att:o.att, attFail:attFail };
+}
+
+/* ---- عرض النتيجة ---- */
+function resultClass(r){
+  if (r === "ناجح") return "ok";
+  if (r === "برنامج علاجي" || r === "غير مكتمل" || r === "غايب") return "mid";
+  if (r === "راسب بسبب نسبة الحضور" || r === "دون المستوى") return "bad";
+  return "na";
+}
+function statusPill(st){
+  if (st === "ناجح") return '<span class="pill ok">ناجح</span>';
+  if (st === "دون المستوى") return '<span class="pill bad">دون المستوى</span>';
+  if (st === "غايب") return '<span class="pill abs">غايب</span>';
+  return '<span class="pill na">غير مكتمل</span>';
+}
+function renderCard(o){
+  var c = calc(o);
+  var initial = (o.name || "؟").trim().charAt(0);
+  var h = '<div class="card">';
+
+  h += '<div class="print-head"><div class="m">' + esc(CONFIG.SCHOOL.ministry) + '</div>' +
+       '<div class="d">' + esc(CONFIG.SCHOOL.department) + '</div>' +
+       '<div class="s">' + esc(CONFIG.SCHOOL.name) + '</div>' +
+       '<div class="t">نتيجة التلميذ</div></div>';
+
+  h += '<div class="card-head"><div class="avatar">' + esc(initial) + '</div><div>';
+  h += '<h2>' + esc(o.name || "بدون اسم") + '</h2><div class="tags">';
+  if (o.seat) h += '<span class="tag"><b>رقم الجلوس:</b> ' + esc(o.seat) + '</span>';
+  if (o.klass) h += '<span class="tag"><b>الصف:</b> ' + esc(o.klass) + '</span>';
+  h += '</div></div></div>';
+
+  // 1) المواد التي تضاف للمجموع
+  h += '<h3 class="sec">المواد التي تضاف إلى المجموع</h3><div class="table-wrap"><table><thead><tr>' +
+       '<th>المادة</th><th>الدرجة</th><th>التقدير</th><th class="act">الإجراء المقترح</th><th>الحالة</th>' +
+       '</tr></thead><tbody>';
+  if (!c.rows.length) {
+    h += '<tr><td colspan="5" class="muted">مفيش مواد محسوبة لهذا الصف في الشيت.</td></tr>';
+  }
+  c.rows.forEach(function(r){
+    var badge = r.grade ? '<span class="badge ' + (BADGE[r.grade]||"na") + '">' + esc(r.grade) + '</span>' : '<span class="muted">—</span>';
+    var mark = r.s.absent ? '<span class="pill abs">غ</span>' : (r.s.num === null ? '<span class="muted">—</span>' : fmt(r.s.num));
+    h += '<tr><td>' + esc(dispName(r.s.name)) + '</td><td class="num">' + mark + '</td><td class="mid">' + badge +
+         '</td><td class="mid act">' + (r.act ? esc(r.act) : '<span class="muted">—</span>') +
+         '</td><td class="mid">' + statusPill(r.status) + '</td></tr>';
+  });
+  h += '</tbody></table></div>';
+
+  // 2) المجموع والنسبة (تظهر أرقام بس لو فيه رصد فعلي)
+  var hasAny = c.rows.some(function(r){ return r.s.num !== null || r.s.absent; });
+  h += '<div class="totalbar">';
+  h += '<div class="cell"><div class="k">المجموع الكلي</div><div class="v">' + (hasAny && c.max ? fmt(c.total) + ' من ' + c.max : '—') + '</div></div>';
+  h += '<div class="cell"><div class="k">النسبة المئوية</div><div class="v">' + (!hasAny || c.pct === null ? '—' : fmt(c.pct) + '%') + '</div></div>';
+  h += '<div class="cell"><div class="k">التقدير العام</div><div class="v">' + (c.grade ? '<span class="badge ' + (BADGE[c.grade]||"na") + '">' + esc(c.grade) + '</span>' : '—') + '</div></div>';
+  h += '<div class="cell"><div class="k">الإجراء العام</div><div class="v">' + (c.act ? esc(c.act) : '—') + '</div></div>';
+  h += '</div>';
+
+  // 3) النتيجة
+  h += '<div class="resultbar ' + resultClass(c.result) + '"><div><div class="k">النتيجة</div><div class="v">' + esc(c.result) + '</div></div></div>';
+
+  // 4) مواد تُرصد ولا تضاف للمجموع
+  if (c.others.length) {
+    h += '<h3 class="sec">مواد تُرصد ولا تُضاف إلى المجموع</h3><div class="table-wrap"><table><thead><tr>' +
+         '<th>المادة</th><th>الرصد</th><th>التقدير</th><th>الحالة</th></tr></thead><tbody>';
+    c.others.forEach(function(s){
+      var val, badge = '<span class="muted">—</span>', status;
+      if (s.absent) { val = '<span class="pill abs">غ</span>'; status = '<span class="pill abs">غايب</span>'; }
+      else if (s.num !== null) {
+        val = fmt(s.num);
+        var g = bandLabel(s.num); badge = '<span class="badge ' + (BADGE[g]||"na") + '">' + esc(g) + '</span>';
+        status = s.num + 1e-9 >= minFor(s.name) ? '<span class="pill ok">ناجح</span>' : '<span class="pill bad">دون المستوى</span>';
+      } else if (clean(s.raw) !== "") {
+        var t = clean(s.raw);
+        val = esc(t);
+        status = /اجتاز|ناجح|✔|✓/.test(t) && !/لم/.test(t) ? '<span class="pill ok">اجتاز</span>' : '<span class="pill bad">لم يجتز</span>';
+      } else { val = '<span class="muted">—</span>'; status = '<span class="pill na">غير مكتمل</span>'; }
+      h += '<tr><td>' + esc(dispName(s.name)) + '</td><td class="num">' + val + '</td><td class="mid">' + badge + '</td><td class="mid">' + status + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+
+  // 5) مواد مش في خطة الصف
+  if (c.notInPlan.length) {
+    h += '<p class="muted" style="margin-top:12px">غير مقرر لهذا الصف: ' +
+         c.notInPlan.map(function(s){ return esc(dispName(s.name)); }).join("، ") + '</p>';
+  }
+
+  // 6) الحضور
+  h += '<div class="att">';
+  if (c.att === null) {
+    h += '<div class="muted">نسبة الحضور غير مسجلة في الشيت.</div>';
   } else {
-    logo.style.display = "none";
+    var low = c.att + 1e-9 < CONFIG.ATT_MIN;
+    h += '<div><b>نسبة الحضور:</b> ' + fmt(c.att) + '% <span class="muted">(الحد الأدنى ' + CONFIG.ATT_MIN + '%)</span> ' +
+         (low ? '<span class="pill bad">أقل من الحد الأدنى</span>' : '<span class="pill ok">مقبول</span>') + '</div>' +
+         '<div class="track"><div class="fill' + (low ? ' low' : '') + '" style="width:' + Math.max(0,Math.min(100,c.att)) + '%"></div></div>';
   }
+  h += '</div>';
+
+  // 7) ملاحظات
+  var notes = [];
+  if (c.fails.length) notes.push('دون المستوى في: <b>' + c.fails.map(function(x){return esc(dispName(x));}).join("، ") + '</b> — له برنامج علاجي في هذه المواد.');
+  if (c.missing) notes.push('في <b>' + c.missing + '</b> مادة بدون رصد، فالنتيجة غير نهائية لحد ما تكتمل الدرجات.');
+  if (c.result === "غايب") notes.push('التلميذ غايب في كل مواد المجموع.');
+  if (c.attFail) notes.push('نسبة الحضور أقل من ' + CONFIG.ATT_MIN + '% — لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة.');
+  if (o.sheetResult && o.sheetResult !== c.result) notes.push('المسجل في الشيت: <b>' + esc(o.sheetResult) + '</b> (الصفحة بتحسب النتيجة من الدرجات).');
+  if (notes.length) h += '<div class="note">' + notes.join('<br>') + '</div>';
+
+  h += '<div class="actions no-print"><button class="btn btn-ghost" type="button" onclick="window.print()">طباعة النتيجة</button></div>';
+  h += '</div>';
+  return h;
 }
 
-/* ---------------- صفحة البحث والاقتراحات ---------------- */
-function initResultsPage() {
-  const typeSel = document.getElementById("searchType");
-  const label = document.getElementById("searchLabel");
-  const input = document.getElementById("searchValue");
-  const btn = document.getElementById("searchBtn");
-  const suggestBox = document.getElementById("nameSuggestions");
-  let suggestTimer = null;
+/* ---- البحث ---- */
+var typeSel, input, label, suggBox, stateBox, resultsBox;
 
-  typeSel.addEventListener("change", () => {
-    hideSuggestions();
-    if (typeSel.value === "seat") {
-      label.textContent = "أدخل رقم الجلوس";
-      input.placeholder = "مثال: 1023";
-      input.inputMode = "numeric";
-    } else {
-      label.textContent = "أدخل اسم الطالب (اكتب أول اسم واختر الطالب من القائمة)";
-      input.placeholder = "مثال: أحمد";
-      input.inputMode = "text";
-    }
-  });
+function setState(kind, msg){
+  if (!msg) { stateBox.innerHTML = ""; return; }
+  stateBox.innerHTML = '<div class="state ' + kind + '">' + msg + '</div>';
+}
 
-  btn.addEventListener("click", () => { hideSuggestions(); runResultsSearch(); });
-  input.addEventListener("keydown", e => { if (e.key === "Enter") { hideSuggestions(); runResultsSearch(); } });
+function initUI(){
+  typeSel = document.getElementById("searchType");
+  input   = document.getElementById("searchValue");
+  label   = document.getElementById("searchLabel");
+  suggBox = document.getElementById("suggestions");
+  stateBox= document.getElementById("stateBox");
+  resultsBox = document.getElementById("results");
 
-  input.addEventListener("input", () => {
-    if (typeSel.value !== "name") return;
-    clearTimeout(suggestTimer);
-    const q = input.value.trim();
-    if (q.length < 1) { hideSuggestions(); return; }
-    suggestTimer = setTimeout(() => showNameSuggestions(q), 180);
-  });
-
-  document.addEventListener("click", e => {
-    if (!suggestBox) return;
-    if (e.target !== input && !suggestBox.contains(e.target)) hideSuggestions();
-  });
-
-  function hideSuggestions() {
-    if (!suggestBox) return;
-    suggestBox.style.display = "none";
-    suggestBox.innerHTML = "";
+  document.getElementById("ministryText").textContent = CONFIG.SCHOOL.ministry;
+  document.getElementById("departmentText").textContent = CONFIG.SCHOOL.department;
+  document.getElementById("schoolNameText").textContent = CONFIG.SCHOOL.name;
+  document.getElementById("footerSchool").textContent = CONFIG.SCHOOL.name;
+  document.getElementById("footerVersion").textContent = "الإصدار " + CONFIG.VERSION;
+  if (CONFIG.LOGO_URL) {
+    var lg = document.getElementById("schoolLogo");
+    lg.src = CONFIG.LOGO_URL;
+    lg.onerror = function(){ lg.style.display = "none"; };
+  } else {
+    document.getElementById("schoolLogo").style.display = "none";
   }
 
-  async function showNameSuggestions(query) {
-    if (!suggestBox) return;
-    try {
-      await ensureResultsLoaded();
-    } catch (err) {
-      hideSuggestions();
-      return;
-    }
+  typeSel.addEventListener("change", function(){
+    hideSugg();
+    if (typeSel.value === "seat") { label.textContent = "أدخل رقم الجلوس"; input.placeholder = "مثال: 1023"; input.inputMode = "numeric"; }
+    else { label.textContent = "أدخل اسم التلميذ (أول اسم أو أي جزء من الاسم)"; input.placeholder = "مثال: أحمد"; input.inputMode = "text"; }
+  });
 
-    const nameKeys = ["اسم الطالب", "الاسم", "Name", "StudentName"];
-    const seatKeys = ["رقم الجلوس", "SeatNumber", "Seat"];
-    const clsKeys = ["الصف", "Grade", "Class"];
-    const seen = new Set();
-    const suggestions = [];
+  document.getElementById("searchBtn").addEventListener("click", function(){ hideSugg(); runSearch(); });
+  input.addEventListener("keydown", function(e){ if (e.key === "Enter") { hideSugg(); runSearch(); } });
+  var t = null;
+  input.addEventListener("input", function(){
+    if (typeSel.value !== "name") return;
+    clearTimeout(t);
+    var q = input.value.trim();
+    if (!q) { hideSugg(); return; }
+    t = setTimeout(function(){ showSugg(q); }, 160);
+  });
+  document.addEventListener("click", function(e){
+    if (e.target !== input && !suggBox.contains(e.target)) hideSugg();
+  });
 
-    for (const row of RESULTS_CACHE) {
-      const name = readField(row, ...nameKeys);
-      if (!name || !name.trim().startsWith(query)) continue;
-      const seat = readField(row, ...seatKeys);
-      const key = name + "|" + seat;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      suggestions.push({ name, seat, cls: readField(row, ...clsKeys) });
-      if (suggestions.length >= 8) break;
-    }
+  var ua = navigator.userAgent;
+  window.__sheetFail = function(){ LOADING = false; setState("error", "تعذّر تحميل بيانات الشيت. تأكد إن الشيت مشارك للقراءة (أي شخص عنده الرابط) وإن اسم التاب صح."); };
+}
 
-    if (suggestions.length === 0) { hideSuggestions(); return; }
+function hideSugg(){ suggBox.style.display = "none"; suggBox.innerHTML = ""; }
 
-    suggestBox.innerHTML = suggestions.map(item => {
-      const metaParts = [];
-      if (item.cls) metaParts.push(escapeHtml(item.cls));
-      if (item.seat) metaParts.push(`جلوس ${escapeHtml(item.seat)}`);
-      return `
-        <button type="button" class="suggestion-item" data-name="${escapeHtml(item.name)}">
-          <span class="suggestion-name">${escapeHtml(item.name)}</span>
-          ${metaParts.length ? `<span class="suggestion-meta">${metaParts.join(" • ")}</span>` : ""}
-        </button>
-      `;
+function showSugg(q){
+  loadSheet(function(err){
+    if (err || !ROWS) { hideSugg(); return; }
+    var nq = normName(q), seen = {}, list = [];
+    ROWS.forEach(function(o){
+      if (!o.name) return;
+      if (normName(o.name).indexOf(nq) < 0) return;
+      var k = o.name + "|" + o.seat;
+      if (seen[k]) return;
+      seen[k] = 1;
+      list.push(o);
+    });
+    if (!list.length) { hideSugg(); return; }
+    suggBox.innerHTML = list.slice(0, 8).map(function(o){
+      var meta = [];
+      if (o.klass) meta.push(esc(o.klass));
+      if (o.seat) meta.push("جلوس " + esc(o.seat));
+      return '<button type="button" class="suggestion" data-name="' + esc(o.name) + '"><b>' + esc(o.name) + '</b><span>' + meta.join(" • ") + '</span></button>';
     }).join("");
-    suggestBox.style.display = "block";
-
-    suggestBox.querySelectorAll(".suggestion-item").forEach(el => {
-      el.addEventListener("click", () => {
-        input.value = el.dataset.name;
-        hideSuggestions();
-        runResultsSearch(true);
+    suggBox.style.display = "block";
+    Array.prototype.forEach.call(suggBox.querySelectorAll(".suggestion"), function(el){
+      el.addEventListener("click", function(){
+        input.value = el.getAttribute("data-name");
+        hideSugg();
+        runSearch(true);
       });
     });
-  }
+  });
 }
 
-async function ensureResultsLoaded() {
-  if (!RESULTS_CACHE) {
-    RESULTS_CACHE = await fetchSheetCSV(CONFIG.RESULTS_CSV_URL);
-  }
-}
-
-async function runResultsSearch(exactName = false) {
-  const stateEl = document.getElementById("resultsState");
-  const outputEl = document.getElementById("resultsOutput");
-  const type = document.getElementById("searchType").value;
-  const value = document.getElementById("searchValue").value.trim();
-
-  outputEl.innerHTML = "";
-
-  if (!value) {
-    setState(stateEl, "error", "الرجاء إدخال قيمة للبحث.");
-    return;
-  }
-
-  setState(stateEl, "loading", "جارٍ البحث عن النتيجة ...");
-
-  try {
-    await ensureResultsLoaded();
-
-    const seatKeys = ["رقم الجلوس", "SeatNumber", "Seat"];
-    const nameKeys = ["اسم الطالب", "الاسم", "Name", "StudentName"];
-
-    const matches = RESULTS_CACHE.filter(row => {
-      if (type === "seat") {
-        const seat = readField(row, ...seatKeys);
-        return seat && seat === value;
-      } else {
-        const name = readField(row, ...nameKeys);
-        if (!name) return false;
-        return exactName ? name.trim() === value : name.trim().startsWith(value);
-      }
-    });
-
-    if (matches.length === 0) {
-      setState(stateEl, "error", "لم يتم العثور على نتيجة مطابقة. تأكد من البيانات المدخلة.");
+function runSearch(exactName){
+  var v = input.value.trim();
+  if (!v) { setState("error", "الرجاء إدخال قيمة للبحث."); resultsBox.innerHTML = ""; return; }
+  setState("loading", "جارٍ البحث ...");
+  resultsBox.innerHTML = "";
+  loadSheet(function(err){
+    if (err) { setState("error", "تعذّر تحميل بيانات الشيت. تأكد إن الشيت مشارك للقراءة (أي شخص عنده الرابط) وإن اسم التاب صح."); return; }
+    var found = [];
+    if (typeSel.value === "seat") {
+      var q = toAscii(v).replace(/\.0+$/,"").replace(/\s/g,"");
+      found = ROWS.filter(function(o){ return o.seat && o.seat.replace(/\s/g,"") === q; });
+    } else {
+      var nq = normName(v);
+      found = ROWS.filter(function(o){
+        var n = normName(o.name);
+        if (!n) return false;
+        return exactName ? n === nq : (n.indexOf(nq) >= 0);
+      });
+    }
+    if (!found.length) {
+      setState("error", "مفيش نتيجة مطابقة. راجع رقم الجلوس أو اكتب جزء من الاسم.");
       return;
     }
-
-    CURRENT_MATCHES = matches;
-    stateEl.innerHTML = "";
-    outputEl.innerHTML = matches.map((row, idx) => renderResultCard(row, idx)).join("");
-
-  } catch (err) {
-    if (err.message === "CONFIG_NOT_SET") {
-      setState(stateEl, "error", "لم يتم ربط شيت النتائج بعد. الرجاء إضافة الرابط في إعدادات CONFIG أعلى الملف.");
-    } else {
-      setState(stateEl, "error", "تعذّر تحميل النتائج حاليًا، الرجاء المحاولة لاحقًا.");
-    }
-  }
+    if (found.length > 40) found = found.slice(0, 40);
+    setState("", "");
+    var head = found.length > 1 ? '<p class="muted" style="max-width:720px;margin:0 auto 10px">عدد النتائج: ' + found.length + '</p>' : "";
+    resultsBox.innerHTML = head + found.map(renderCard).join("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 }
 
-/* ---------------- استخراج بيانات الطالب ---------------- */
-function extractStudentData(row) {
-  const identityKeys = ["رقم الجلوس", "SeatNumber", "Seat", "اسم الطالب", "الاسم", "Name", "StudentName", "الصف", "Grade", "Class"];
-  const totalKeys = ["المجموع", "Total"];
-
-  const seat = readField(row, "رقم الجلوس", "SeatNumber", "Seat");
-  const name = readField(row, "اسم الطالب", "الاسم", "Name", "StudentName");
-  const cls = readField(row, "الصف", "Grade", "Class");
-  const subjectEntries = Object.entries(row).filter(([k, v]) => !identityKeys.includes(k) && !totalKeys.includes(k) && v !== "");
-  const total = readField(row, ...totalKeys);
-
-  return { seat, name, cls, subjectEntries, total };
-}
-
-/* ---------------- نظام التقدير ---------------- */
-function getGradeInfo(subject, value) {
-  const num = parseFloat(value);
-  if (isNaN(num)) return { label: escapeHtml(value), cls: "" };
-
-  const isReligion = subject.includes("التربية الدينية");
-
-  if (isReligion) {
-    if      (num >= 85) return { label: "ممتاز",        cls: "mumtaz"  };
-    else if (num >= 75) return { label: "جيد جداً",     cls: "jaydj"  };
-    else if (num >= 70) return { label: "جيد",           cls: "jayd"   };
-    else                return { label: "دون المستوى",  cls: "doon"   };
-  } else {
-    if      (num >= 85) return { label: "ممتاز",        cls: "mumtaz"  };
-    else if (num >= 75) return { label: "جيد جداً",     cls: "jaydj"  };
-    else if (num >= 65) return { label: "جيد",           cls: "jayd"   };
-    else if (num >= 50) return { label: "مقبول",         cls: "maqbool"};
-    else                return { label: "دون المستوى",  cls: "doon"   };
-  }
-}
-
-function getGradeBadge(subject, value) {
-  const { label, cls } = getGradeInfo(subject, value);
-  if (!cls) return `<span style="font-weight:700">${label}</span>`;
-  return `<span class="grade-badge ${cls}">${label}</span>`;
-}
-
-/* ---------------- حساب الإجراء بناءً على المجموع والصف ---------------- */
-function getActionInfo(cls, subjectEntries) {
-  // تحديد المجموع الكلي من الدرجات الرقمية فقط
-  const isLowerGrade = /الأول|الاول|الثان[يى]|الثالث/.test(cls || "");
-  const isUpperGrade = /الرابع|الخامس|السادس/.test(cls || "");
-  const maxTotal = isLowerGrade ? 300 : isUpperGrade ? 500 : null;
-
-  if (!maxTotal) return null;
-
-  // حساب مجموع الدرجات الرقمية (باستثناء النتيجة)
-  let sum = 0;
-  let count = 0;
-  for (const [k, v] of subjectEntries) {
-    if (k.trim() === "النتيجة") continue;
-    const n = parseFloat(v);
-    if (!isNaN(n)) { sum += n; count++; }
-  }
-  if (count === 0) return null;
-
-  const pct = (sum / maxTotal) * 100;
-
-  if      (pct >= 85) return { cls: "mumtaz",  label: "أنشطة إثرائية",  icon: "🚀", pct };
-  else if (pct >= 75) return { cls: "jaydj",   label: "رعاية وتحفيز",   icon: "💡", pct };
-  else if (pct >= 65) return { cls: "jayd",    label: "رفع كفاءة",       icon: "📈", pct };
-  else if (pct >= 50) return { cls: "maqbool", label: "رفع مستوى",       icon: "🧗", pct };
-  else                return { cls: "doon",    label: "أنشطة علاجية",   icon: "🩺", pct };
-}
-
-/* ---------------- عرض كارت النتيجة ---------------- */
-function renderResultCard(row, idx) {
-  const { seat, name, cls, subjectEntries, total } = extractStudentData(row);
-  const initial = escapeHtml((name || "؟").trim().charAt(0));
-  const action = getActionInfo(cls, subjectEntries);
-
-  const actionHTML = action ? `
-    <div class="action-bar ${action.cls}">
-      <span class="action-icon">${action.icon}</span>
-      <div class="action-text">
-        <div class="action-label">الإجراء المقترح</div>
-        <div class="action-name">${action.label}</div>
-      </div>
-    </div>` : "";
-
-  return `
-    <div class="result-card">
-      <div class="result-card-head">
-        <div class="result-avatar">${initial}</div>
-        <div class="result-card-info">
-          <h3>${escapeHtml(name || "-")}</h3>
-          <div class="result-card-tags">
-            ${seat ? `<span class="tag"><span class="tag-label">رقم الجلوس</span> ${escapeHtml(seat)}</span>` : ""}
-            ${cls ? `<span class="tag"><span class="tag-label">الصف</span> ${escapeHtml(cls)}</span>` : ""}
-            ${termLabel() ? `<span class="tag tag-term">${escapeHtml(termLabel())}</span>` : ""}
-          </div>
-        </div>
-      </div>
-
-      <div class="table-wrap">
-        <table class="grades-table">
-          <thead><tr><th>المادة</th><th>التقدير</th></tr></thead>
-          <tbody>
-            ${subjectEntries.map(([k, v]) => `<tr><td class="subject-cell">${escapeHtml(k)}</td><td class="grade-cell">${getGradeBadge(k, v)}</td></tr>`).join("")}
-          </tbody>
-        </table>
-      </div>
-
-      ${actionHTML}
-
-      <button class="btn btn-gold btn-block certificate-btn" type="button" onclick="printCertificate(${idx})">
-        &#128424; طباعة الشهادة
-      </button>
-    </div>
-  `;
-}
-
-/* ---------------- طباعة الشهادة الرسمية ---------------- */
-function printCertificate(idx) {
-  const row = CURRENT_MATCHES[idx];
-  if (!row) return;
-
-  const win = window.open("", "_blank");
-  if (!win) {
-    alert("الرجاء السماح بفتح النوافذ المنبثقة لطباعة الشهادة.");
-    return;
-  }
-  win.document.open();
-  win.document.write(buildCertificateHTML(row));
-  win.document.close();
-}
-
-function buildCertificateHTML(row) {
-  const s = CONFIG.SCHOOL;
-  const { seat, name, cls, subjectEntries, total } = extractStudentData(row);
-  const logoUrl = CONFIG.LOGO_URL || "";
-  const today = new Date().toLocaleDateString("ar-EG-u-nu-latn", { year: "numeric", month: "long", day: "numeric" });
-  const action = getActionInfo(cls, subjectEntries);
-
-  const useTwoColumns = subjectEntries.length > 6;
-  const half = Math.ceil(subjectEntries.length / 2);
-  const columns = useTwoColumns
-    ? [subjectEntries.slice(0, half), subjectEntries.slice(half)]
-    : [subjectEntries];
-
-  const renderGradeRow = ([k, v]) => {
-    const isResultRow = k.trim() === "النتيجة";
-    if (isResultRow) {
-      let badgeClass = "";
-      if (/ناجح/.test(v)) badgeClass = "cert-badge-pass";
-      else if (/راسب|ضعيف/.test(v)) badgeClass = "cert-badge-fail";
-      return `<tr><td class="cert-subject">${escapeHtml(k)}</td><td class="cert-grade ${badgeClass}">${escapeHtml(v)}</td></tr>`;
-    }
-    const { label, cls: gradeCls } = getGradeInfo(k, v);
-    const certCls = gradeCls ? `cert-grade-${gradeCls}` : "";
-    const display = gradeCls ? label : escapeHtml(v);
-    return `<tr><td class="cert-subject">${escapeHtml(k)}</td><td class="cert-grade ${certCls}">${display}</td></tr>`;
-  };
-
-  const gradesHTML = columns.map(col => `
-    <table class="cert-table-vertical">
-      <tbody>${col.map(renderGradeRow).join("")}</tbody>
-    </table>
-  `).join("");
-
-  const actionColors = {
-    mumtaz:  { bg:"#e8f7f0", border:"#1a7c4f", color:"#1a7c4f" },
-    jaydj:   { bg:"#e8f2fb", border:"#2980b9", color:"#2166a0" },
-    jayd:    { bg:"#edfaf2", border:"#27ae60", color:"#1e8a4a" },
-    maqbool: { bg:"#fff8e1", border:"#c8960a", color:"#8a6200" },
-    doon:    { bg:"#fdf0ef", border:"#c0392b", color:"#a3242a" },
-  };
-  const ac = action ? actionColors[action.cls] : null;
-  const actionHTML = action && ac ? `
-    <div style="display:flex;align-items:center;gap:12px;background:${ac.bg};border:2px solid ${ac.border};color:${ac.color};border-radius:10px;padding:10px 18px;margin:10px auto 0;max-width:610px;font-weight:800;font-family:'Cairo',sans-serif;">
-      <span style="font-size:1.4rem;">${action.icon}</span>
-      <div>
-        <div style="font-size:.72rem;font-weight:600;opacity:.85;">الإجراء المقترح</div>
-        <div style="font-size:.95rem;font-weight:900;">${action.label}</div>
-      </div>
-    </div>` : "";
-
-  return `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>شهادة نتيجة - ${escapeHtml(name || "")}</title>
-<style>
-  @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap');
-  *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;color-adjust:exact;}
-  @page{size:A4;margin:9mm;}
-  body{font-family:'Cairo',sans-serif;margin:0;padding:16px 10px;background:#e8edf3;direction:rtl;}
-  .cert{position:relative;max-width:210mm;margin:0 auto;background:linear-gradient(180deg,#fffdf7 0%,#fff9ec 100%);border:6px double #a9791f;border-radius:8px;padding:20px 28px 16px;box-shadow:0 12px 45px rgba(8,40,79,.18);}
-  .cert::before{content:"";position:absolute;inset:7px;border:1.2px solid #c9a227;border-radius:5px;pointer-events:none;}
-  .corner{position:absolute;width:20px;height:20px;border:2.5px solid #c9a227;}
-  .corner.tl{top:11px;right:11px;border-left:0;border-bottom:0;}
-  .corner.tr{top:11px;left:11px;border-right:0;border-bottom:0;}
-  .corner.bl{bottom:11px;right:11px;border-left:0;border-top:0;}
-  .corner.br{bottom:11px;left:11px;border-right:0;border-top:0;}
-  .cert-header{text-align:center;position:relative;}
-  .cert-header img{width:46px;height:46px;margin-bottom:3px;}
-  .cert-header .ministry{font-size:.8rem;color:#08284f;font-weight:700;}
-  .cert-header .dept{font-size:.72rem;color:#334b67;margin-top:1px;}
-  .cert-header h1{font-size:1.15rem;color:#08284f;margin:6px 0 0;font-weight:900;}
-  .cert-title{text-align:center;margin:10px 0 3px;}
-  .cert-title span{display:inline-block;padding:6px 24px;border:1.5px solid #c9a227;border-radius:999px;color:#a9791f;font-weight:900;font-size:1rem;letter-spacing:.5px;background:#fbf6e9;}
-  .cert-term{text-align:center;color:#fff;font-weight:800;font-size:.82rem;margin:8px auto 8px;background:#155fa8;display:table;padding:3px 18px;border-radius:999px;}
-  .cert-intro{text-align:center;font-size:.86rem;line-height:1.5;color:#334b67;margin-top:4px;}
-  .cert-intro strong{display:block;color:#08284f;font-size:1.08rem;margin-top:2px;font-weight:900;}
-  .cert-meta{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin:8px 0 12px;font-size:.82rem;}
-  .cert-meta span{background:#f1e2b3;padding:3px 14px;border-radius:999px;}
-  .cert-meta span strong{color:#a9791f;font-weight:800;}
-  .cert-grades-columns{display:flex;gap:14px;align-items:flex-start;}
-  .cert-grades-columns table.cert-table-vertical{flex:1;}
-  table.cert-table-vertical{width:100%;max-width:400px;margin:0 auto 4px;border-collapse:separate;border-spacing:0 4px;}
-  table.cert-table-vertical td{padding:5px 12px;font-size:.82rem;}
-  table.cert-table-vertical tbody tr:nth-child(odd) td.cert-subject{background:#08284f;}
-  table.cert-table-vertical tbody tr:nth-child(even) td.cert-subject{background:#104b8f;}
-  td.cert-subject{color:#fff;font-weight:700;border-radius:6px 0 0 6px;text-align:right;}
-  td.cert-grade{background:#fbf6e9;font-weight:800;color:#08284f;text-align:center;border-radius:0 6px 6px 0;border:1px solid #dcb94a;border-right:0;}
-  td.cert-grade.cert-badge-pass{background:#2f7a4f;color:#fff;}
-  td.cert-grade.cert-badge-fail{background:#a3242a;color:#fff;}
-  td.cert-grade.cert-grade-mumtaz {background:#1a7c4f;color:#fff;border-color:#1a7c4f;}
-  td.cert-grade.cert-grade-jaydj  {background:#2980b9;color:#fff;border-color:#2980b9;}
-  td.cert-grade.cert-grade-jayd   {background:#27ae60;color:#fff;border-color:#27ae60;}
-  td.cert-grade.cert-grade-maqbool{background:#c8960a;color:#fff;border-color:#c8960a;}
-  td.cert-grade.cert-grade-doon   {background:#c0392b;color:#fff;border-color:#c0392b;}
-  .cert-total-bar{display:flex;justify-content:space-between;align-items:center;max-width:610px;margin:10px auto 0;background:#f1e2b3;border:1.5px solid #c9a227;border-radius:8px;padding:9px 22px;}
-  .cert-total-bar .label{color:#a9791f;font-weight:800;font-size:.92rem;}
-  .cert-total-bar .value{color:#08284f;font-weight:900;font-size:1.15rem;}
-  .cert-footer-single{display:flex;justify-content:center;margin-top:18px;font-size:.8rem;color:#334b67;}
-  .cert-footer-single .sign{text-align:center;width:170px;}
-  .cert-footer-single .sign .line{margin-top:18px;border-top:1.5px solid #334b67;padding-top:4px;font-weight:700;}
-  .cert-date{text-align:center;margin-top:10px;color:#64748b;font-size:.72rem;}
-  .print-bar{text-align:center;margin-bottom:14px;}
-  .print-bar button{background:#155fa8;color:#fff;border:0;padding:12px 30px;border-radius:999px;font-weight:800;font-size:.95rem;cursor:pointer;font-family:'Cairo',sans-serif;box-shadow:0 6px 16px rgba(8,40,79,.25);}
-  .print-bar button:hover{background:#104b8f;}
-  @media (max-width:480px){
-    body{padding:10px 6px;}
-    .cert{padding:16px 12px 12px;}
-    .cert-grades-columns{flex-direction:column;gap:4px;}
-    .cert-header h1{font-size:1rem;}
-    table.cert-table-vertical td{padding:6px 10px;font-size:.8rem;}
-  }
-  @media print{
-    html,body{background:#fff;padding:0;}
-    .cert{box-shadow:none;max-width:100%;margin:0;border-width:5px;page-break-inside:avoid;}
-    .no-print{display:none;}
-  }
-</style>
-</head>
-<body>
-  <div class="print-bar no-print"><button onclick="window.print()">&#128424; طباعة / حفظ كملف PDF</button></div>
-  <div class="cert">
-    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
-    <div class="cert-header">
-      ${logoUrl ? `<img src="${logoUrl}" alt="شعار المدرسة" onerror="this.style.display='none'">` : ""}
-      <div class="ministry">${escapeHtml(s.ministry)}</div>
-      <div class="dept">${escapeHtml(s.department)}</div>
-      <h1>${escapeHtml(s.name)}</h1>
-    </div>
-
-    <div class="cert-title"><span>شهادة نتيجة الطالب</span></div>
-    ${termLabel() ? `<div class="cert-term">${escapeHtml(termLabel())}</div>` : ""}
-
-    <div class="cert-intro">
-      تشهد إدارة ${escapeHtml(s.name)} بأن نتيجة الطالب/ـة
-      <strong>${escapeHtml(name || "-")}</strong>
-    </div>
-
-    <div class="cert-meta">
-      ${seat ? `<span><strong>رقم الجلوس:</strong> ${escapeHtml(seat)}</span>` : ""}
-      ${cls ? `<span><strong>الصف:</strong> ${escapeHtml(cls)}</span>` : ""}
-    </div>
-
-    <div class="cert-grades-columns">${gradesHTML}</div>
-
-    ${actionHTML}
-
-    <div class="cert-footer-single">
-      <div class="sign"><div class="line">ختم المدرسة</div></div>
-    </div>
-
-    <div class="cert-date">صدرت هذه الشهادة إلكترونيًا بتاريخ ${today}</div>
-  </div>
-</body>
-</html>`;
-}
-
-/* ---------------- بدء تشغيل الصفحة ---------------- */
-document.addEventListener("DOMContentLoaded", () => {
-  renderHeaderInfo();
-  initResultsPage();
-});
+document.addEventListener("DOMContentLoaded", initUI);
 </script>
 </body>
 </html>
