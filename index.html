@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="school-results 2.2.0">
+<meta name="app-version" content="school-results 2.3.0">
 <title>الاستعلام عن نتيجة التلميذ — مدرسة قرية 7 الابتدائية</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2308284f'/%3E%3Cpath d='M22 72V30l28-12 28 12v42' fill='none' stroke='%23dcb94a' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -194,7 +194,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.2.0"
+  VERSION: "2.3.0"
 };
 /* ========================================================================= */
 
@@ -324,7 +324,13 @@ function mapColumns(cols){
                   .replace(/\s*المجموع$/,"")
                   .replace(/\s*اجتاز\/لم\s*يجتز$/,"")
                   .trim();
-      if (name) map.subjects.push({ idx:i, name:name, kind: /اجتاز/.test(L) ? "passfail" : "mark", section: section });
+      if (name) {
+        var gIdx = -1;
+        for (var j = i + 1; j < Math.min(i + 3, cols.length); j++) {
+          if (clean(cols[j].label) === "التقدير") { gIdx = j; break; }
+        }
+        map.subjects.push({ idx:i, gradeIdx:gIdx, name:name, kind: /اجتاز/.test(L) ? "passfail" : "mark", section: section });
+      }
     }
   });
   // لو الشيت مش متقسم أقسام، نعتبر أي مادة في المجموع إلا اللي اسمها من المواد الخارجية
@@ -343,8 +349,11 @@ function rowObject(cells){
   o.seat = toAscii(o.seat).replace(/\.0+$/,"");
   COLS.subjects.forEach(function(s){
     var v = cells[s.idx];
+    var gv = (s.gradeIdx >= 0) ? cells[s.gradeIdx] : null;
+    /* الغياب ممكن يكون متسجل في خانة التقدير («غ») وخانة الدرجة فاضية */
+    var absent = isAbsent(v) || (clean(v) === "" && isAbsent(gv));
     o.subjects[s.name] = { name:s.name, key:subjKey(s.name), outside:s.outside, kind:s.kind,
-                           raw:v, num: toNum(v), absent: isAbsent(v) };
+                           raw:v, num: toNum(v), absent: absent };
   });
   return o;
 }
@@ -394,6 +403,7 @@ function calc(o){
   return { plan:plan, rows:rows, others:others, total:total, max:max, pct:pct,
            grade: complete ? bandLabel(pct) : "", act: complete ? bandAct(pct) : "",
            result:result, fails:fails, missing:missing, complete:complete,
+           allAbsent: complete && absentCount === rows.length,
            att:o.att, attFail:attFail };
 }
 
@@ -411,6 +421,9 @@ function resultText(c){
   var f = c.fails.map(dispName);
   if (c.result === "برنامج علاجي") return f.length ? "برنامج علاجي — دون المستوى في: " + f.join("، ") : "برنامج علاجي";
   return f.length ? "ناجح — برنامج علاجي في المادة: " + f.join("، ") : "ناجح";
+}
+function resultKey(t){
+  return normName(t).replace(/^له\s+/, "").replace(/\s+/g, " ").trim();
 }
 function gradeCellFor(s){
   if (s.absent) return '<span class="pill abs">غايب</span>';
@@ -452,8 +465,8 @@ function renderCard(o){
     });
     h += '</tbody></table></div>';
 
-    /* نهاية القسم: المجموع والتقدير والإجراء العام — بس لو الدرجات كاملة */
-    if (c.complete) {
+    /* نهاية القسم: المجموع والتقدير والإجراء العام — بس لو الدرجات كاملة وفيه رصد فعلي */
+    if (c.complete && !c.allAbsent) {
       h += '<div class="totalbar">';
       h += '<div class="cell"><div class="k">المجموع الكلي</div><div class="v">' + fmt(c.total) + ' من ' + c.max + '</div></div>';
       h += '<div class="cell"><div class="k">النسبة المئوية</div><div class="v">' + fmt(c.pct) + '%</div></div>';
@@ -495,7 +508,7 @@ function renderCard(o){
   else if (c.missing) notes.push('في <b>' + c.missing + '</b> مادة من مواد الصف بدون رصد، فالمجموع والنتيجة غير نهائيين.');
   if (c.result === "غايب") notes.push('التلميذ غايب في كل مواد المجموع.');
   if (c.attFail) notes.push('نسبة الحضور أقل من ' + CONFIG.ATT_MIN + '% — لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة.');
-  if (o.sheetResult && normName(o.sheetResult) !== normName(c.result)) notes.push('المسجل في الشيت: <b>' + esc(o.sheetResult) + '</b> (الصفحة بتحسب النتيجة من الدرجات).');
+  if (o.sheetResult && c.result !== "غير مكتمل" && c.result !== "غايب" && resultKey(o.sheetResult) !== resultKey(c.result)) notes.push('المسجل في الشيت: <b>' + esc(o.sheetResult) + '</b> (الصفحة بتحسب النتيجة من الدرجات).');
   if (notes.length) h += '<div class="note">' + notes.join('<br>') + '</div>';
 
   h += '<div class="actions no-print"><button class="btn btn-ghost" type="button" onclick="window.print()">طباعة النتيجة</button></div>';
