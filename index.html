@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="school-results 2.1.0">
+<meta name="app-version" content="school-results 2.2.0">
 <title>الاستعلام عن نتيجة التلميذ — مدرسة قرية 7 الابتدائية</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2308284f'/%3E%3Cpath d='M22 72V30l28-12 28 12v42' fill='none' stroke='%23dcb94a' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -194,7 +194,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.1.0"
+  VERSION: "2.2.0"
 };
 /* ========================================================================= */
 
@@ -352,46 +352,49 @@ function rowObject(cells){
 /* ---- الحساب ---- */
 function calc(o){
   var plan = planFor(o.klass);
-  var counted = [], others = [], notInPlan = [];
-  Object.keys(o.subjects).forEach(function(n){
-    var s = o.subjects[n];
-    if (plan.counted.indexOf(s.key) >= 0) counted.push(s);
-    else if (s.outside) others.push(s);
-    else if (s.num !== null || s.absent) others.push(s);   // رصد موجود لكن مش في خطة الصف
-    else notInPlan.push(s);
+  var all = Object.keys(o.subjects).map(function(n){ return o.subjects[n]; });
+
+  /* مواد الصف الموجودة في الشيت — الخانة الفاضية بتتشال من العرض خالص */
+  var planned = all.filter(function(s){ return plan.counted.indexOf(s.key) >= 0; });
+  var filled  = planned.filter(function(s){ return s.absent || s.num !== null; });
+  var missing = planned.length - filled.length;
+
+  /* المواد والأنشطة خارج المجموع — اللي ليها رصد بس */
+  var others = all.filter(function(s){
+    if (plan.counted.indexOf(s.key) >= 0) return false;
+    return s.absent || s.num !== null || clean(s.raw) !== "";
   });
 
-  var total = 0, max = 0, missing = 0, absentCount = 0, fails = [], rows = [];
-  counted.forEach(function(s){
-    var min = minFor(s.name), pct = null, status = "", pass = null;
-    max += 100;                        // النهاية العظمى لكل مادة 100 دايمًا
+  var total = 0, max = 0, fails = [], rows = [], absentCount = 0;
+  filled.forEach(function(s){
+    var min = minFor(s.name), pass = null, status = "";
+    max += 100;                                  /* النهاية العظمى لكل مادة 100 */
     if (s.absent) { status = "غايب"; absentCount++; }
-    else if (s.num === null) { status = "غير مكتمل"; missing++; }
     else {
-      pct = s.num;
       pass = s.num + 1e-9 >= min;
       status = pass ? "ناجح" : "دون المستوى";
       if (!pass) fails.push(s.name);
       total += s.num;
     }
-    rows.push({ s:s, min:min, pass:pass, status:status, grade: s.num===null? "" : bandLabel(s.num), act: s.num===null? "" : bandAct(s.num) });
+    rows.push({ s:s, min:min, pass:pass, status:status });
   });
 
-  var pctTotal = max ? total / max * 100 : null;
+  /* المجموع مايتحسبش إلا لو كل مواد الصف ليها رصد */
+  var complete = rows.length > 0 && missing === 0;
+  var pct = complete && max ? total / max * 100 : null;
   var result;
-  if (!counted.length) result = "غير مكتمل";
-  else if (missing) result = "غير مكتمل";
-  else if (absentCount === counted.length) result = "غايب";
-  else if (pctTotal !== null && pctTotal + 1e-9 < 50) result = "برنامج علاجي";
+  if (!complete) result = "غير مكتمل";
+  else if (absentCount === rows.length) result = "غايب";
+  else if (pct + 1e-9 < 50) result = "برنامج علاجي";
   else result = "ناجح";
 
   var attFail = false;
-  if (o.att !== null && o.att + 1e-9 < CONFIG.ATT_MIN && (result === "ناجح")) { result = "راسب بسبب نسبة الحضور"; attFail = true; }
+  if (o.att !== null && o.att + 1e-9 < CONFIG.ATT_MIN && result === "ناجح") { result = "راسب بسبب نسبة الحضور"; attFail = true; }
 
-  var known = (pctTotal !== null && !missing);   // التقدير العام مايظهرش والنتيجة ناقصة
-  return { plan:plan, rows:rows, others:others, notInPlan:notInPlan, total:total, max:max,
-           pct:pctTotal, grade: known? bandLabel(pctTotal) : "", act: known? bandAct(pctTotal) : "",
-           result:result, fails:fails, missing:missing, att:o.att, attFail:attFail };
+  return { plan:plan, rows:rows, others:others, total:total, max:max, pct:pct,
+           grade: complete ? bandLabel(pct) : "", act: complete ? bandAct(pct) : "",
+           result:result, fails:fails, missing:missing, complete:complete,
+           att:o.att, attFail:attFail };
 }
 
 /* ---- عرض النتيجة ---- */
@@ -436,30 +439,29 @@ function renderCard(o){
   if (o.klass) h += '<span class="tag"><b>الصف:</b> ' + esc(o.klass) + '</span>';
   h += '</div></div></div>';
 
-  /* 1) المواد التي تضاف إلى المجموع: درجة + تقدير + إجراء */
-  h += '<h3 class="sec">المواد التي تضاف إلى المجموع</h3><div class="table-wrap"><table><thead><tr>' +
-       '<th>المادة</th><th>الدرجة</th><th>التقدير</th><th class="act">الإجراء المقترح</th>' +
-       '</tr></thead><tbody>';
-  if (!c.rows.length) {
-    h += '<tr><td colspan="4" class="muted">مفيش مواد محسوبة لهذا الصف في الشيت.</td></tr>';
-  }
-  c.rows.forEach(function(r){
-    var mark = r.s.absent ? '<span class="pill abs">غ</span>'
-             : (r.s.num === null ? '<span class="muted">—</span>' : fmt(r.s.num));
-    h += '<tr><td>' + esc(dispName(r.s.name)) + '</td><td class="num">' + mark +
-         '</td><td class="mid">' + gradeCellFor(r.s) +
-         '</td><td class="mid act">' + (r.act ? esc(r.act) : '<span class="muted">—</span>') + '</td></tr>';
-  });
-  h += '</tbody></table></div>';
+  /* 1) المواد التي تضاف إلى المجموع: درجة + تقدير + إجراء (الخانة الفاضية مش بتظهر) */
+  if (c.rows.length) {
+    h += '<h3 class="sec">المواد التي تضاف إلى المجموع</h3><div class="table-wrap"><table><thead><tr>' +
+         '<th>المادة</th><th>الدرجة</th><th>التقدير</th><th class="act">الإجراء المقترح</th>' +
+         '</tr></thead><tbody>';
+    c.rows.forEach(function(r){
+      var mark = r.s.absent ? '<span class="pill abs">غ</span>' : fmt(r.s.num);
+      h += '<tr><td>' + esc(dispName(r.s.name)) + '</td><td class="num">' + mark +
+           '</td><td class="mid">' + gradeCellFor(r.s) +
+           '</td><td class="mid act">' + (r.s.absent ? '<span class="muted">—</span>' : esc(bandAct(r.s.num))) + '</td></tr>';
+    });
+    h += '</tbody></table></div>';
 
-  /* نهاية القسم: المجموع الكلي والتقدير العام والإجراء العام */
-  var hasAny = c.rows.some(function(r){ return r.s.num !== null || r.s.absent; });
-  h += '<div class="totalbar">';
-  h += '<div class="cell"><div class="k">المجموع الكلي</div><div class="v">' + (hasAny && c.max ? fmt(c.total) + ' من ' + c.max : '—') + '</div></div>';
-  h += '<div class="cell"><div class="k">النسبة المئوية</div><div class="v">' + (!hasAny || c.pct === null ? '—' : fmt(c.pct) + '%') + '</div></div>';
-  h += '<div class="cell"><div class="k">التقدير العام</div><div class="v">' + (c.grade ? '<span class="badge ' + (BADGE[c.grade]||"na") + '">' + esc(c.grade) + '</span>' : '—') + '</div></div>';
-  h += '<div class="cell"><div class="k">الإجراء العام</div><div class="v">' + (c.act ? esc(c.act) : '—') + '</div></div>';
-  h += '</div>';
+    /* نهاية القسم: المجموع والتقدير والإجراء العام — بس لو الدرجات كاملة */
+    if (c.complete) {
+      h += '<div class="totalbar">';
+      h += '<div class="cell"><div class="k">المجموع الكلي</div><div class="v">' + fmt(c.total) + ' من ' + c.max + '</div></div>';
+      h += '<div class="cell"><div class="k">النسبة المئوية</div><div class="v">' + fmt(c.pct) + '%</div></div>';
+      h += '<div class="cell"><div class="k">التقدير العام</div><div class="v"><span class="badge ' + (BADGE[c.grade]||"na") + '">' + esc(c.grade) + '</span></div></div>';
+      h += '<div class="cell"><div class="k">الإجراء العام</div><div class="v">' + esc(c.act) + '</div></div>';
+      h += '</div>';
+    }
+  }
 
   /* 2) المواد والأنشطة التي لا تضاف إلى المجموع: تقدير بس */
   if (c.others.length) {
@@ -475,13 +477,7 @@ function renderCard(o){
   h += '<div class="resultbar ' + resultClass(c) + '"><div><div class="k">النتيجة</div>' +
        '<div class="v">' + esc(resultText(c)) + '</div></div></div>';
 
-  /* 4) مواد مش في خطة الصف */
-  if (c.notInPlan.length) {
-    h += '<p class="muted" style="margin-top:12px">غير مقرر لهذا الصف: ' +
-         c.notInPlan.map(function(s){ return esc(dispName(s.name)); }).join("، ") + '</p>';
-  }
-
-  /* 5) الحضور */
+  /* 4) الحضور */
   h += '<div class="att">';
   if (c.att === null) {
     h += '<div class="muted">نسبة الحضور غير مسجلة في الشيت.</div>';
@@ -493,9 +489,10 @@ function renderCard(o){
   }
   h += '</div>';
 
-  /* 6) ملاحظات */
+  /* 5) ملاحظات */
   var notes = [];
-  if (c.missing) notes.push('في <b>' + c.missing + '</b> مادة بدون رصد، فالنتيجة غير نهائية لحد ما تكتمل الدرجات.');
+  if (!c.rows.length) notes.push('مفيش درجات مسجلة للتلميذ لحد الآن.');
+  else if (c.missing) notes.push('في <b>' + c.missing + '</b> مادة من مواد الصف بدون رصد، فالمجموع والنتيجة غير نهائيين.');
   if (c.result === "غايب") notes.push('التلميذ غايب في كل مواد المجموع.');
   if (c.attFail) notes.push('نسبة الحضور أقل من ' + CONFIG.ATT_MIN + '% — لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة.');
   if (o.sheetResult && normName(o.sheetResult) !== normName(c.result)) notes.push('المسجل في الشيت: <b>' + esc(o.sheetResult) + '</b> (الصفحة بتحسب النتيجة من الدرجات).');
