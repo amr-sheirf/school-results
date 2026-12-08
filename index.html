@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="school-results 2.5.0">
+<meta name="app-version" content="school-results 2.5.1">
 <title>الاستعلام عن نتيجة التلميذ — مدرسة قرية 7 الابتدائية</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2308284f'/%3E%3Cpath d='M22 72V30l28-12 28 12v42' fill='none' stroke='%23dcb94a' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -233,7 +233,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.5.0"
+  VERSION: "2.5.1"
 };
 /* ========================================================================= */
 
@@ -473,6 +473,23 @@ function resultText(c){
 function resultKey(t){
   return normName(t).replace(/^له\s+/, "").replace(/\s+/g, " ").trim();
 }
+/* نتيجة التلميذ زي ما هي مكتوبة في عمود «نتيجة التلميذ» بالشيت */
+function sheetResultOf(o){
+  return (o && o.sheetResult) ? String(o.sheetResult).replace(/\s+/g, " ").trim() : "";
+}
+function resultLabel(c, o){
+  var s = sheetResultOf(o);
+  return s !== "" ? s : resultText(c);
+}
+function resultClassOf(c, o){
+  var s = sheetResultOf(o);
+  if (s === "") return resultClass(c);
+  var k = s.replace(/[\u064B-\u0652\u0640]/g, "");
+  if (/راسب/.test(k)) return "bad";
+  if (/ناجح/.test(k)) return c.fails.length ? "mid" : "ok";
+  if (/علاج|دور\s*ثان|مكتمل|غايب/.test(k)) return "mid";
+  return "na";
+}
 function gradeCellFor(s){
   if (s.absent) return '<span class="pill abs">غايب</span>';
   if (s.num !== null) { var g = bandLabel(s.num); return '<span class="badge ' + (BADGE[g]||"na") + '">' + esc(g) + '</span>'; }
@@ -600,8 +617,8 @@ function renderCard(o){
   }
 
   /* 3) سطر النتيجة في آخر الجدول */
-  h += '<div class="resultbar ' + resultClass(c) + '"><div><div class="k">النتيجة</div>' +
-       '<div class="v">' + esc(resultText(c)) + '</div></div></div>';
+  h += '<div class="resultbar ' + resultClassOf(c, o) + '"><div><div class="k">النتيجة</div>' +
+       '<div class="v">' + esc(resultLabel(c, o)) + '</div></div></div>';
 
   /* 4) الحضور */
   h += '<div class="att">';
@@ -621,7 +638,6 @@ function renderCard(o){
   else if (c.missing) notes.push('في <b>' + c.missing + '</b> مادة من مواد الصف بدون رصد، فالمجموع والنتيجة غير نهائيين.');
   if (c.result === "غايب") notes.push('التلميذ غايب في كل مواد المجموع.');
   if (c.attFail) notes.push('نسبة الحضور أقل من ' + CONFIG.ATT_MIN + '% — لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة.');
-  if (o.sheetResult && c.result !== "غير مكتمل" && c.result !== "غايب" && resultKey(o.sheetResult) !== resultKey(c.result)) notes.push('المسجل في الشيت: <b>' + esc(o.sheetResult) + '</b> (الصفحة بتحسب النتيجة من الدرجات).');
   if (notes.length) h += '<div class="note">' + notes.join('<br>') + '</div>';
 
   h += '<div class="actions no-print"><button class="btn btn-ghost" type="button" onclick="window.print()">طباعة النتيجة</button></div>';
