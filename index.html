@@ -202,7 +202,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.4.4"
+  VERSION: "2.4.6"
 };
 /* ========================================================================= */
 
@@ -485,8 +485,11 @@ function buildRanking(){
     e.list.sort(function(a, b){ return b.pct - a.pct; });
     e.list.forEach(function(x, i){
       if (prev === null || Math.abs(x.pct - prev) > 1e-9) { rank = i + 1; prev = x.pct; }
-      x.rank = rank;                       /* التساوي في المجموع = نفس الترتيب */
+      x.rank = rank;                       /* التساوي في النسبة = نفس الترتيب */
     });
+    var cnt = {};
+    e.list.forEach(function(x){ cnt[x.rank] = (cnt[x.rank] || 0) + 1; });
+    e.list.forEach(function(x){ x.tied = cnt[x.rank] > 1; });   /* «مكرر» لمن يشاركه أحد نفس الترتيب */
   });
 }
 function rankFor(o){
@@ -499,12 +502,13 @@ function rankFor(o){
   if (anyAbsent) return { state: c.allAbsent ? "absent-all" : "absent-some", size:e.size, ranked:e.list.length };
   var hit = e.list.filter(function(x){ return x.o === o; })[0];
   if (!hit) hit = e.list.filter(function(x){ return x.name === o.name && x.seat === o.seat; })[0];
-  return hit ? { state:"ranked", rank:hit.rank, size:e.size, ranked:e.list.length }
+  return hit ? { state:"ranked", rank:hit.rank, tied:!!hit.tied, size:e.size, ranked:e.list.length }
              : { state:"notfound", size:e.size, ranked:e.list.length };
 }
 function rankBarHTML(o){
   var r = rankFor(o);
-  var val = (r.state === "ranked") ? String(r.rank) : '—';
+  var TOP = 10;   /* أول عشرة في الصف بس هما اللي بيظهر لهم ترتيب */
+  var val = (r.state === "ranked" && r.rank <= TOP) ? (String(r.rank) + (r.tied ? ' مكرر' : '')) : '—';
   return '<div class="rankbar' + (r.state === "ranked" ? " rk" : " na") + '">' +
          '<span class="k">الترتيب على مستوى الصف الدراسي:</span><span class="v">' + val + '</span></div>';
 }
