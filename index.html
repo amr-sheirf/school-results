@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="school-results 2.5.1">
+<meta name="app-version" content="school-results 2.5.2">
 <title>الاستعلام عن نتيجة التلميذ — مدرسة قرية 7 الابتدائية</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2308284f'/%3E%3Cpath d='M22 72V30l28-12 28 12v42' fill='none' stroke='%23dcb94a' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -118,6 +118,10 @@
 
   .site-footer{background:var(--blue-900);color:#cbd5e1;padding:18px 0;text-align:center;font-size:.82rem;margin-top:30px;}
   .site-footer .v{color:#94a3b8;font-size:.76rem;margin-top:4px;}
+  .site-footer .foot-names{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 22px;color:#e6edf6;font-size:.85rem;line-height:1.6;}
+  .dev-credit{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:10px;color:#a9b8ca;font-size:.76rem;}
+  .dev-logo{height:20px;width:auto;display:block;flex:0 0 auto;}
+  .print-foot{display:none;}
 
   @media (max-width:520px){
     .site-header h1{font-size:1.15rem;}
@@ -169,6 +173,11 @@
     .muted{font-size:8pt;}
     .table-wrap{overflow:visible;}
     tr,table,.totalbar,.rankbar,.resultbar,.att,.note{page-break-inside:avoid;break-inside:avoid;}
+    .print-foot{display:block;margin-top:7px;padding-top:5px;border-top:1px solid #c9d3e0;text-align:center;page-break-inside:avoid;break-inside:avoid;}
+    .print-foot .pf-names{font-size:7.5pt;color:#334b67;line-height:1.5;}
+    .print-foot .pf-sep{color:#9aa9bc;padding:0 3px;}
+    .print-foot .pf-credit{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:3px;font-size:7pt;color:#5b6b80;}
+    .print-foot .dev-logo{height:10pt;}
   }
 </style>
 </head>
@@ -214,8 +223,13 @@
 
 <footer class="site-footer">
   <div class="container">
-    <div id="footerSchool"></div>
+    <div class="foot-names">
+      <span>رئيس الكنترول " هدى ابو زيد هجرس "</span>
+      <span>وكيل المدرسة " هدى ابو زيد هجرس "</span>
+      <span>مدير المدرسة "منال مرسى ابراهيم"</span>
+    </div>
     <div class="v" id="footerVersion"></div>
+    <div class="dev-credit"><img class="dev-logo" src="logo.png" alt="" onerror="this.remove()"><span>تصميم مستر عمرو شريف</span></div>
   </div>
 </footer>
 
@@ -233,7 +247,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.5.1"
+  VERSION: "2.5.2"
 };
 /* ========================================================================= */
 
@@ -640,6 +654,12 @@ function renderCard(o){
   if (c.attFail) notes.push('نسبة الحضور أقل من ' + CONFIG.ATT_MIN + '% — لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة.');
   if (notes.length) h += '<div class="note">' + notes.join('<br>') + '</div>';
 
+  /* 6) تذييل الكارت في الطباعة */
+  h += '<div class="print-foot">' +
+       '<div class="pf-names">رئيس الكنترول " هدى ابو زيد هجرس "<span class="pf-sep">·</span>وكيل المدرسة " هدى ابو زيد هجرس "<span class="pf-sep">·</span>مدير المدرسة "منال مرسى ابراهيم"</div>' +
+       '<div class="pf-credit"><img class="dev-logo" src="logo.png" alt="" onerror="this.remove()"><span>تصميم مستر عمرو شريف</span></div>' +
+       '</div>';
+
   h += '<div class="actions no-print"><button class="btn btn-ghost" type="button" onclick="window.print()">طباعة النتيجة</button></div>';
   h += '</div>';
   return h;
@@ -664,7 +684,6 @@ function initUI(){
   document.getElementById("ministryText").textContent = CONFIG.SCHOOL.ministry;
   document.getElementById("departmentText").textContent = CONFIG.SCHOOL.department;
   document.getElementById("schoolNameText").textContent = CONFIG.SCHOOL.name;
-  document.getElementById("footerSchool").textContent = CONFIG.SCHOOL.name;
   document.getElementById("footerVersion").textContent = "الإصدار " + CONFIG.VERSION;
   if (CONFIG.LOGO_URL) {
     var lg = document.getElementById("schoolLogo");
