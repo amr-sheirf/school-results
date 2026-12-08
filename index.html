@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="school-results 2.5.6">
+<meta name="app-version" content="school-results 2.5.7">
 <title>الاستعلام عن نتيجة التلميذ — مدرسة قرية 7 الابتدائية</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2308284f'/%3E%3Cpath d='M22 72V30l28-12 28 12v42' fill='none' stroke='%23dcb94a' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -62,6 +62,7 @@
   .card-head{display:flex;align-items:center;gap:14px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px dashed var(--line);flex-wrap:wrap;}
   .avatar{width:50px;height:50px;flex:0 0 50px;border-radius:50%;background:linear-gradient(135deg,var(--blue-800),var(--blue-600));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:1.3rem;}
   .card-head h2{font-size:1.15rem;margin:0 0 6px;color:var(--blue-900);}
+  .card-logo{width:34px;height:34px;flex:0 0 34px;object-fit:contain;border-radius:50%;margin-inline-start:auto;align-self:center;}
   .tags{display:flex;gap:8px;flex-wrap:wrap;font-size:.85rem;}
   .tag{background:var(--gold-200);color:var(--gold-700);padding:3px 12px;border-radius:999px;font-weight:800;}
   .tag b{font-weight:600;color:var(--ink-500);}
@@ -149,7 +150,9 @@
     .print-head{display:block;text-align:center;border-bottom:1.5px solid #c9a227;padding-bottom:4px;margin-bottom:7px;}
     .print-head .m{font-size:8pt;color:#08284f;font-weight:700;}
     .print-head .d{font-size:7.5pt;color:#334b67;}
-    .print-head .s{font-size:11.5pt;font-weight:900;color:#08284f;margin-top:1px;}
+    .print-head .s{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11.5pt;font-weight:900;color:#08284f;margin-top:1px;}
+    .print-head .s .print-logo{width:9mm;height:9mm;flex:0 0 9mm;object-fit:contain;border-radius:50%;}
+    .card-logo{display:none !important;}
     .print-head .t{display:inline-block;margin-top:3px;padding:1px 14px;border:1px solid #c9a227;border-radius:999px;color:#a9791f;font-size:8pt;font-weight:800;}
     .card-head{gap:8px;padding-bottom:6px;margin-bottom:6px;}
     .avatar{width:30px;height:30px;flex:0 0 30px;font-size:11pt;}
@@ -255,7 +258,7 @@ var CONFIG = {
   },
   LOGO_URL: "school-logo.png",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.5.6"
+  VERSION: "2.5.7"
 };
 /* ========================================================================= */
 
@@ -592,14 +595,17 @@ function renderCard(o){
 
   h += '<div class="print-head"><div class="m">' + esc(CONFIG.SCHOOL.ministry) + '</div>' +
        '<div class="d">' + esc(CONFIG.SCHOOL.department) + '</div>' +
-       '<div class="s">' + esc(CONFIG.SCHOOL.name) + '</div>' +
+       '<div class="s">' + (CONFIG.LOGO_URL ? '<img class="print-logo" src="' + esc(CONFIG.LOGO_URL) + '" alt="">' : '') +
+       '<span>' + esc(CONFIG.SCHOOL.name) + '</span></div>' +
        '<div class="t">نتيجة التلميذ</div></div>';
 
   h += '<div class="card-head"><div class="avatar">' + esc(initial) + '</div><div>';
   h += '<h2>' + esc(o.name || "بدون اسم") + '</h2><div class="tags">';
   if (o.seat) h += '<span class="tag"><b>رقم الجلوس:</b> ' + esc(o.seat) + '</span>';
   if (o.klass) h += '<span class="tag"><b>الصف:</b> ' + esc(o.klass) + '</span>';
-  h += '</div></div></div>';
+  h += '</div></div>';
+  if (CONFIG.LOGO_URL) h += '<img class="card-logo" src="' + esc(CONFIG.LOGO_URL) + '" alt="شعار المدرسة">';
+  h += '</div>';
 
   /* 1) المواد التي تضاف إلى المجموع: درجة + تقدير + إجراء (الخانة الفاضية مش بتظهر) */
   if (c.rows.length) {
