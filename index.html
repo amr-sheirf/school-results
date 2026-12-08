@@ -108,7 +108,7 @@
   .rankbar .v b{font-size:1.15rem;color:var(--blue-800);}
   .rankbar.rk{justify-content:flex-start;gap:8px;}
   .rankbar .muted{font-size:.76rem;}
-  .rankbar.na{background:#f7f9fc;}
+  .rankbar.na{background:#f7f9fc;justify-content:flex-start;gap:8px;}
   .rankbar.na .v{color:var(--ink-700);font-weight:800;font-size:.95rem;}
   .note{margin-top:12px;font-size:.88rem;color:var(--ink-700);background:#f7f9fc;border:1px solid var(--line);border-radius:9px;padding:10px 14px;}
   .note b{color:var(--blue-800);}
@@ -202,7 +202,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.4.2"
+  VERSION: "2.4.3"
 };
 /* ========================================================================= */
 
@@ -504,20 +504,9 @@ function rankFor(o){
 }
 function rankBarHTML(o){
   var r = rankFor(o);
-  var h = '<div class="rankbar' + (r.state === "ranked" ? " rk" : " na") + '">';
-  if (r.state === "ranked") {
-    h += '<span class="k">الترتيب في الصف:</span><span class="v">' + r.rank + ' من ' + r.size + '</span>';
-  } else {
-    var why = "غير مدرج";
-    if (r.state === "incomplete") why += " — درجاته ناقصة" + (r.missing ? " (" + r.missing + " مادة بدون رصد)" : "");
-    else if (r.state === "absent-all") why += " — غايب في كل المواد";
-    else if (r.state === "absent-some") why += " — غايب في مادة";
-    else if (r.state === "none") why += " — مفيش تلاميذ مكتملين في الصف";
-    h += '<span class="k">الترتيب في الصف</span><span class="v">' + why + '</span>';
-    if (r.size) h += '<span class="muted">عدد الصف ' + r.size + '، والمدرجون في الترتيب ' + r.ranked + '</span>';
-  }
-  h += '</div>';
-  return h;
+  var val = (r.state === "ranked") ? (r.rank + ' من ' + r.size) : '—';
+  return '<div class="rankbar' + (r.state === "ranked" ? " rk" : " na") + '">' +
+         '<span class="k">الترتيب على مستوى الصف الدراسي:</span><span class="v">' + val + '</span></div>';
 }
 
 function renderCard(o){
