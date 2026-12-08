@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="school-results 2.3.0">
+<meta name="app-version" content="school-results 2.4.1">
 <title>الاستعلام عن نتيجة التلميذ — مدرسة قرية 7 الابتدائية</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2308284f'/%3E%3Cpath d='M22 72V30l28-12 28 12v42' fill='none' stroke='%23dcb94a' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -102,6 +102,13 @@
   .att .track{height:10px;background:#eef2f8;border-radius:999px;overflow:hidden;margin-top:6px;}
   .att .fill{height:100%;background:var(--ok);}
   .att .fill.low{background:#c0392b;}
+  .rankbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;background:#eef2f8;border:1px solid var(--line);border-radius:11px;padding:11px 16px;}
+  .rankbar .k{font-size:.78rem;font-weight:700;color:var(--ink-500);}
+  .rankbar .v{font-size:1.02rem;font-weight:900;color:var(--blue-900);}
+  .rankbar .v b{font-size:1.15rem;color:var(--blue-800);}
+  .rankbar .muted{font-size:.76rem;}
+  .rankbar.na{background:#f7f9fc;}
+  .rankbar.na .v{color:var(--ink-700);font-weight:800;font-size:.95rem;}
   .note{margin-top:12px;font-size:.88rem;color:var(--ink-700);background:#f7f9fc;border:1px solid var(--line);border-radius:9px;padding:10px 14px;}
   .note b{color:var(--blue-800);}
   .muted{color:var(--ink-500);font-size:.85rem;}
@@ -194,7 +201,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.3.0"
+  VERSION: "2.4.1"
 };
 /* ========================================================================= */
 
@@ -290,6 +297,7 @@ function onSheet(res){
       return (r.c || []).map(function(c){ return c ? c.v : null; });
     });
     COLS = mapColumns(cols);
+    RANK = null;
     ROWS = raw.map(function(cells){ return rowObject(cells); })
               .filter(function(o){ return o && (o.name || o.seat); });
     LOADED_AT = new Date();
@@ -314,7 +322,7 @@ function mapColumns(cols){
     if (/^الصف$|^الصف\s/.test(L) && map.klass < 0) { map.klass = i; return; }
     if (/نتيجة\s*التلميذ/.test(L) && map.sheetResult < 0) { map.sheetResult = i; return; }
     if (/المجموع\s*الكلى|المجموع\s*الكلي/.test(L) && map.total < 0) { map.total = i; return; }
-    if (/التقدير\s*العام/.test(L) && map.totalGrade < 0) { map.totalGrade = i; return; }
+    if (/التقدير\s*العام/.test(L) && map.totalGrade < 0) { map.totalGrade = i; map.overallGrade = i; return; }
     if (/الإجراء\s*العام/.test(L) && map.totalAct < 0) { map.totalAct = i; return; }
     if (/حضور/.test(L) && map.att < 0) { map.att = i; return; }
 
@@ -345,7 +353,8 @@ function mapColumns(cols){
 function rowObject(cells){
   if (!COLS) return null;
   var o = { name: clean(cells[COLS.name]), seat: clean(cells[COLS.seat]), klass: clean(cells[COLS.klass]),
-            sheetResult: clean(cells[COLS.sheetResult]), att: toNum(cells[COLS.att]), subjects: {} };
+            sheetResult: clean(cells[COLS.sheetResult]), att: toNum(cells[COLS.att]),
+            overallGrade: (COLS.overallGrade >= 0 ? clean(cells[COLS.overallGrade]) : ""), subjects: {} };
   o.seat = toAscii(o.seat).replace(/\.0+$/,"");
   COLS.subjects.forEach(function(s){
     var v = cells[s.idx];
@@ -373,6 +382,13 @@ function calc(o){
     if (plan.counted.indexOf(s.key) >= 0) return false;
     return s.absent || s.num !== null || clean(s.raw) !== "";
   });
+
+  /* لو الشيت مسجل الغياب في «التقدير العام» بس (غ) ومفيش أي درجة رقمية، يبقى غايب في كل المواد */
+  if (!planned.some(function(s){ return s.num !== null; }) && isAbsent(o.overallGrade)) {
+    planned.forEach(function(s){ s.absent = true; });
+    filled = planned.slice();
+    missing = 0;
+  }
 
   var total = 0, max = 0, fails = [], rows = [], absentCount = 0;
   filled.forEach(function(s){
@@ -436,6 +452,74 @@ function gradeCellFor(s){
   return '<span class="pill na">غير مكتمل</span>';
 }
 
+/* ---- الترتيب على مستوى الصف ---- */
+var RANK = null;
+
+function gradeNo(k){
+  var g = String(k || "");
+  if (/الاول|الأول/.test(g)) return 1;
+  if (/الثانى|الثاني/.test(g)) return 2;
+  if (/الثالث/.test(g)) return 3;
+  if (/الرابع/.test(g)) return 4;
+  if (/الخامس/.test(g)) return 5;
+  if (/السادس/.test(g)) return 6;
+  return 0;
+}
+function gradeKeyOf(o){
+  var n = gradeNo(o.klass);
+  return n ? ("g" + n) : ("x" + normName(o.klass));
+}
+function buildRanking(){
+  RANK = {};
+  (ROWS || []).forEach(function(o){
+    var k = gradeKeyOf(o);
+    var e = RANK[k] || (RANK[k] = { size:0, list:[] });
+    e.size++;
+    var c = calc(o);
+    var anyAbsent = c.rows.some(function(r){ return r.s.absent; });
+    if (c.complete && !anyAbsent) e.list.push({ o:o, pct:c.pct, name:o.name, seat:o.seat });
+  });
+  Object.keys(RANK).forEach(function(k){
+    var e = RANK[k], rank = 0, prev = null;
+    e.list.sort(function(a, b){ return b.pct - a.pct; });
+    e.list.forEach(function(x, i){
+      if (prev === null || Math.abs(x.pct - prev) > 1e-9) { rank = i + 1; prev = x.pct; }
+      x.rank = rank;                       /* التساوي في المجموع = نفس الترتيب */
+    });
+  });
+}
+function rankFor(o){
+  if (!RANK) buildRanking();
+  var e = RANK[gradeKeyOf(o)];
+  if (!e) return { state:"none", size:0, ranked:0 };
+  var c = calc(o);
+  var anyAbsent = c.rows.some(function(r){ return r.s.absent; });
+  if (!c.complete) return { state:"incomplete", missing:c.missing, size:e.size, ranked:e.list.length };
+  if (anyAbsent) return { state: c.allAbsent ? "absent-all" : "absent-some", size:e.size, ranked:e.list.length };
+  var hit = e.list.filter(function(x){ return x.o === o; })[0];
+  if (!hit) hit = e.list.filter(function(x){ return x.name === o.name && x.seat === o.seat; })[0];
+  return hit ? { state:"ranked", rank:hit.rank, size:e.size, ranked:e.list.length }
+             : { state:"notfound", size:e.size, ranked:e.list.length };
+}
+function rankBarHTML(o){
+  var r = rankFor(o);
+  var h = '<div class="rankbar' + (r.state === "ranked" ? "" : " na") + '">';
+  if (r.state === "ranked") {
+    h += '<span class="k">الترتيب في الصف</span><span class="v">' + r.rank + ' من ' + r.size + '</span>';
+    h += '<span class="muted">محسوب على ' + r.ranked + ' تلميذ عندهم درجات كاملة (إجمالي الصف ' + r.size + ')</span>';
+  } else {
+    var why = "غير مدرج";
+    if (r.state === "incomplete") why += " — درجاته ناقصة" + (r.missing ? " (" + r.missing + " مادة بدون رصد)" : "");
+    else if (r.state === "absent-all") why += " — غايب في كل المواد";
+    else if (r.state === "absent-some") why += " — غايب في مادة";
+    else if (r.state === "none") why += " — مفيش تلاميذ مكتملين في الصف";
+    h += '<span class="k">الترتيب في الصف</span><span class="v">' + why + '</span>';
+    if (r.size) h += '<span class="muted">عدد الصف ' + r.size + '، والمدرجون في الترتيب ' + r.ranked + '</span>';
+  }
+  h += '</div>';
+  return h;
+}
+
 function renderCard(o){
   var c = calc(o);
   var initial = (o.name || "؟").trim().charAt(0);
@@ -475,6 +559,9 @@ function renderCard(o){
       h += '</div>';
     }
   }
+
+  /* الترتيب على مستوى الصف */
+  h += rankBarHTML(o);
 
   /* 2) المواد والأنشطة التي لا تضاف إلى المجموع: تقدير بس */
   if (c.others.length) {
