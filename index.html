@@ -202,7 +202,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.4.3"
+  VERSION: "2.4.4"
 };
 /* ========================================================================= */
 
@@ -504,7 +504,7 @@ function rankFor(o){
 }
 function rankBarHTML(o){
   var r = rankFor(o);
-  var val = (r.state === "ranked") ? (r.rank + ' من ' + r.size) : '—';
+  var val = (r.state === "ranked") ? String(r.rank) : '—';
   return '<div class="rankbar' + (r.state === "ranked" ? " rk" : " na") + '">' +
          '<span class="k">الترتيب على مستوى الصف الدراسي:</span><span class="v">' + val + '</span></div>';
 }
