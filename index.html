@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="school-results 2.4.6">
+<meta name="app-version" content="school-results 2.5.0">
 <title>الاستعلام عن نتيجة التلميذ — مدرسة قرية 7 الابتدائية</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2308284f'/%3E%3Cpath d='M22 72V30l28-12 28 12v42' fill='none' stroke='%23dcb94a' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -128,16 +128,47 @@
     .act{display:none;}
   }
   .print-head{display:none;}
+  @page{ size:A4; margin:9mm 10mm; }
   @media print{
-    body{background:#fff;}
-    .print-head{display:block;text-align:center;border-bottom:2px solid #c9a227;padding-bottom:10px;margin-bottom:12px;}
-    .print-head .m{font-size:.78rem;color:#08284f;font-weight:700;}
-    .print-head .d{font-size:.72rem;color:#334b67;}
-    .print-head .s{font-size:1.05rem;font-weight:900;color:#08284f;margin-top:2px;}
-    .print-head .t{display:inline-block;margin-top:6px;padding:2px 16px;border:1px solid #c9a227;border-radius:999px;color:#a9791f;font-size:.8rem;font-weight:800;}
-    .no-print{display:none !important;}
-    .card{box-shadow:none;border:1px solid #999;max-width:100%;page-break-inside:avoid;}
-    .site-footer{display:none;}
+    html,body{background:#fff !important;}
+    body{font-size:9.5pt;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    .no-print,.gov-strip,.site-header,.site-footer,#stateBox{display:none !important;}
+    .section{padding:0 !important;}
+    .container{max-width:none !important;padding:0 !important;margin:0 !important;}
+    .card{box-shadow:none;border:1px solid #8a97a8;border-radius:6px;border-top:3px solid var(--gold-600);
+          max-width:none;margin:0 !important;padding:6mm 7mm 5mm;page-break-inside:avoid;break-inside:avoid;}
+    .print-head{display:block;text-align:center;border-bottom:1.5px solid #c9a227;padding-bottom:4px;margin-bottom:7px;}
+    .print-head .m{font-size:8pt;color:#08284f;font-weight:700;}
+    .print-head .d{font-size:7.5pt;color:#334b67;}
+    .print-head .s{font-size:11.5pt;font-weight:900;color:#08284f;margin-top:1px;}
+    .print-head .t{display:inline-block;margin-top:3px;padding:1px 14px;border:1px solid #c9a227;border-radius:999px;color:#a9791f;font-size:8pt;font-weight:800;}
+    .card-head{gap:8px;padding-bottom:6px;margin-bottom:6px;}
+    .avatar{width:30px;height:30px;flex:0 0 30px;font-size:11pt;}
+    .card-head h2{font-size:12pt;margin:0 0 3px;}
+    .tags{gap:6px;font-size:8.5pt;}
+    .tag{padding:1px 9px;}
+    h3.sec{font-size:9.5pt;margin:7px 0 4px;}
+    table{font-size:9pt;}
+    thead th{font-size:8pt;padding:4px 6px;}
+    tbody td{padding:3.5px 6px;}
+    td.num{width:56px;}
+    .badge,.pill{font-size:7.5pt;padding:1px 8px;}
+    .totalbar{margin-top:7px;padding:5px 10px;gap:6px;border-radius:7px;}
+    .totalbar .k{font-size:7.5pt;}
+    .totalbar .v{font-size:10.5pt;}
+    .rankbar{margin-top:6px;padding:5px 10px;border-radius:7px;}
+    .rankbar .k{font-size:8pt;}
+    .rankbar .v{font-size:10pt;}
+    .rankbar .v b{font-size:11pt;}
+    .resultbar{margin-top:6px;padding:6px 10px;border-radius:7px;}
+    .resultbar .k{font-size:7.5pt;}
+    .resultbar .v{font-size:11pt;}
+    .att{margin-top:6px;font-size:8.5pt;}
+    .att .track{height:7px;margin-top:3px;}
+    .note{margin-top:6px;font-size:8pt;padding:5px 10px;}
+    .muted{font-size:8pt;}
+    .table-wrap{overflow:visible;}
+    tr,table,.totalbar,.rankbar,.resultbar,.att,.note{page-break-inside:avoid;break-inside:avoid;}
   }
 </style>
 </head>
@@ -202,7 +233,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.4.6"
+  VERSION: "2.5.0"
 };
 /* ========================================================================= */
 
@@ -505,10 +536,12 @@ function rankFor(o){
   return hit ? { state:"ranked", rank:hit.rank, tied:!!hit.tied, size:e.size, ranked:e.list.length }
              : { state:"notfound", size:e.size, ranked:e.list.length };
 }
+var ORDINAL = ["", "الأول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"];
+
 function rankBarHTML(o){
   var r = rankFor(o);
   var TOP = 10;   /* أول عشرة في الصف بس هما اللي بيظهر لهم ترتيب */
-  var val = (r.state === "ranked" && r.rank <= TOP) ? (String(r.rank) + (r.tied ? ' مكرر' : '')) : '—';
+  var val = (r.state === "ranked" && r.rank <= TOP) ? (ORDINAL[r.rank] + (r.tied ? ' مكرر' : '')) : '—';
   return '<div class="rankbar' + (r.state === "ranked" ? " rk" : " na") + '">' +
          '<span class="k">الترتيب على مستوى الصف الدراسي:</span><span class="v">' + val + '</span></div>';
 }
