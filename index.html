@@ -106,6 +106,7 @@
   .rankbar .k{font-size:.78rem;font-weight:700;color:var(--ink-500);}
   .rankbar .v{font-size:1.02rem;font-weight:900;color:var(--blue-900);}
   .rankbar .v b{font-size:1.15rem;color:var(--blue-800);}
+  .rankbar.rk{justify-content:flex-start;gap:8px;}
   .rankbar .muted{font-size:.76rem;}
   .rankbar.na{background:#f7f9fc;}
   .rankbar.na .v{color:var(--ink-700);font-weight:800;font-size:.95rem;}
@@ -201,7 +202,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.4.1"
+  VERSION: "2.4.2"
 };
 /* ========================================================================= */
 
@@ -503,10 +504,9 @@ function rankFor(o){
 }
 function rankBarHTML(o){
   var r = rankFor(o);
-  var h = '<div class="rankbar' + (r.state === "ranked" ? "" : " na") + '">';
+  var h = '<div class="rankbar' + (r.state === "ranked" ? " rk" : " na") + '">';
   if (r.state === "ranked") {
-    h += '<span class="k">الترتيب في الصف</span><span class="v">' + r.rank + ' من ' + r.size + '</span>';
-    h += '<span class="muted">محسوب على ' + r.ranked + ' تلميذ عندهم درجات كاملة (إجمالي الصف ' + r.size + ')</span>';
+    h += '<span class="k">الترتيب في الصف:</span><span class="v">' + r.rank + ' من ' + r.size + '</span>';
   } else {
     var why = "غير مدرج";
     if (r.state === "incomplete") why += " — درجاته ناقصة" + (r.missing ? " (" + r.missing + " مادة بدون رصد)" : "");
