@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="app-version" content="school-results 2.0.0">
+<meta name="app-version" content="school-results 2.1.0">
 <title>الاستعلام عن نتيجة التلميذ — مدرسة قرية 7 الابتدائية</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2308284f'/%3E%3Cpath d='M22 72V30l28-12 28 12v42' fill='none' stroke='%23dcb94a' stroke-width='7'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -194,7 +194,7 @@ var CONFIG = {
   },
   LOGO_URL: "",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.0.0"
+  VERSION: "2.1.0"
 };
 /* ========================================================================= */
 
@@ -395,18 +395,31 @@ function calc(o){
 }
 
 /* ---- عرض النتيجة ---- */
-function resultClass(r){
-  if (r === "ناجح") return "ok";
-  if (r === "برنامج علاجي" || r === "غير مكتمل" || r === "غايب") return "mid";
-  if (r === "راسب بسبب نسبة الحضور" || r === "دون المستوى") return "bad";
+function resultClass(c){
+  if (c.result === "ناجح") return c.fails.length ? "mid" : "ok";
+  if (c.result === "برنامج علاجي" || c.result === "غير مكتمل" || c.result === "غايب") return "mid";
+  if (c.result === "راسب بسبب نسبة الحضور") return "bad";
   return "na";
 }
-function statusPill(st){
-  if (st === "ناجح") return '<span class="pill ok">ناجح</span>';
-  if (st === "دون المستوى") return '<span class="pill bad">دون المستوى</span>';
-  if (st === "غايب") return '<span class="pill abs">غايب</span>';
+function resultText(c){
+  if (c.result === "غير مكتمل") return "غير مكتمل";
+  if (c.result === "غايب") return "غايب";
+  if (c.result === "راسب بسبب نسبة الحضور") return "راسب بسبب نسبة الحضور";
+  var f = c.fails.map(dispName);
+  if (c.result === "برنامج علاجي") return f.length ? "برنامج علاجي — دون المستوى في: " + f.join("، ") : "برنامج علاجي";
+  return f.length ? "ناجح — برنامج علاجي في المادة: " + f.join("، ") : "ناجح";
+}
+function gradeCellFor(s){
+  if (s.absent) return '<span class="pill abs">غايب</span>';
+  if (s.num !== null) { var g = bandLabel(s.num); return '<span class="badge ' + (BADGE[g]||"na") + '">' + esc(g) + '</span>'; }
+  var t = clean(s.raw);
+  if (t !== "") {
+    var ok = /اجتاز|ناجح|✔|✓/.test(t) && !/لم\s*يجتز/.test(t);
+    return '<span class="pill ' + (ok ? "ok" : "bad") + '">' + esc(t) + '</span>';
+  }
   return '<span class="pill na">غير مكتمل</span>';
 }
+
 function renderCard(o){
   var c = calc(o);
   var initial = (o.name || "؟").trim().charAt(0);
@@ -423,23 +436,23 @@ function renderCard(o){
   if (o.klass) h += '<span class="tag"><b>الصف:</b> ' + esc(o.klass) + '</span>';
   h += '</div></div></div>';
 
-  // 1) المواد التي تضاف للمجموع
+  /* 1) المواد التي تضاف إلى المجموع: درجة + تقدير + إجراء */
   h += '<h3 class="sec">المواد التي تضاف إلى المجموع</h3><div class="table-wrap"><table><thead><tr>' +
-       '<th>المادة</th><th>الدرجة</th><th>التقدير</th><th class="act">الإجراء المقترح</th><th>الحالة</th>' +
+       '<th>المادة</th><th>الدرجة</th><th>التقدير</th><th class="act">الإجراء المقترح</th>' +
        '</tr></thead><tbody>';
   if (!c.rows.length) {
-    h += '<tr><td colspan="5" class="muted">مفيش مواد محسوبة لهذا الصف في الشيت.</td></tr>';
+    h += '<tr><td colspan="4" class="muted">مفيش مواد محسوبة لهذا الصف في الشيت.</td></tr>';
   }
   c.rows.forEach(function(r){
-    var badge = r.grade ? '<span class="badge ' + (BADGE[r.grade]||"na") + '">' + esc(r.grade) + '</span>' : '<span class="muted">—</span>';
-    var mark = r.s.absent ? '<span class="pill abs">غ</span>' : (r.s.num === null ? '<span class="muted">—</span>' : fmt(r.s.num));
-    h += '<tr><td>' + esc(dispName(r.s.name)) + '</td><td class="num">' + mark + '</td><td class="mid">' + badge +
-         '</td><td class="mid act">' + (r.act ? esc(r.act) : '<span class="muted">—</span>') +
-         '</td><td class="mid">' + statusPill(r.status) + '</td></tr>';
+    var mark = r.s.absent ? '<span class="pill abs">غ</span>'
+             : (r.s.num === null ? '<span class="muted">—</span>' : fmt(r.s.num));
+    h += '<tr><td>' + esc(dispName(r.s.name)) + '</td><td class="num">' + mark +
+         '</td><td class="mid">' + gradeCellFor(r.s) +
+         '</td><td class="mid act">' + (r.act ? esc(r.act) : '<span class="muted">—</span>') + '</td></tr>';
   });
   h += '</tbody></table></div>';
 
-  // 2) المجموع والنسبة (تظهر أرقام بس لو فيه رصد فعلي)
+  /* نهاية القسم: المجموع الكلي والتقدير العام والإجراء العام */
   var hasAny = c.rows.some(function(r){ return r.s.num !== null || r.s.absent; });
   h += '<div class="totalbar">';
   h += '<div class="cell"><div class="k">المجموع الكلي</div><div class="v">' + (hasAny && c.max ? fmt(c.total) + ' من ' + c.max : '—') + '</div></div>';
@@ -448,37 +461,27 @@ function renderCard(o){
   h += '<div class="cell"><div class="k">الإجراء العام</div><div class="v">' + (c.act ? esc(c.act) : '—') + '</div></div>';
   h += '</div>';
 
-  // 3) النتيجة
-  h += '<div class="resultbar ' + resultClass(c.result) + '"><div><div class="k">النتيجة</div><div class="v">' + esc(c.result) + '</div></div></div>';
-
-  // 4) مواد تُرصد ولا تضاف للمجموع
+  /* 2) المواد والأنشطة التي لا تضاف إلى المجموع: تقدير بس */
   if (c.others.length) {
-    h += '<h3 class="sec">مواد تُرصد ولا تُضاف إلى المجموع</h3><div class="table-wrap"><table><thead><tr>' +
-         '<th>المادة</th><th>الرصد</th><th>التقدير</th><th>الحالة</th></tr></thead><tbody>';
+    h += '<h3 class="sec">المواد والأنشطة التي لا تضاف إلى المجموع</h3><div class="table-wrap"><table><thead><tr>' +
+         '<th>المادة</th><th>التقدير</th></tr></thead><tbody>';
     c.others.forEach(function(s){
-      var val, badge = '<span class="muted">—</span>', status;
-      if (s.absent) { val = '<span class="pill abs">غ</span>'; status = '<span class="pill abs">غايب</span>'; }
-      else if (s.num !== null) {
-        val = fmt(s.num);
-        var g = bandLabel(s.num); badge = '<span class="badge ' + (BADGE[g]||"na") + '">' + esc(g) + '</span>';
-        status = s.num + 1e-9 >= minFor(s.name) ? '<span class="pill ok">ناجح</span>' : '<span class="pill bad">دون المستوى</span>';
-      } else if (clean(s.raw) !== "") {
-        var t = clean(s.raw);
-        val = esc(t);
-        status = /اجتاز|ناجح|✔|✓/.test(t) && !/لم/.test(t) ? '<span class="pill ok">اجتاز</span>' : '<span class="pill bad">لم يجتز</span>';
-      } else { val = '<span class="muted">—</span>'; status = '<span class="pill na">غير مكتمل</span>'; }
-      h += '<tr><td>' + esc(dispName(s.name)) + '</td><td class="num">' + val + '</td><td class="mid">' + badge + '</td><td class="mid">' + status + '</td></tr>';
+      h += '<tr><td>' + esc(dispName(s.name)) + '</td><td class="mid">' + gradeCellFor(s) + '</td></tr>';
     });
     h += '</tbody></table></div>';
   }
 
-  // 5) مواد مش في خطة الصف
+  /* 3) سطر النتيجة في آخر الجدول */
+  h += '<div class="resultbar ' + resultClass(c) + '"><div><div class="k">النتيجة</div>' +
+       '<div class="v">' + esc(resultText(c)) + '</div></div></div>';
+
+  /* 4) مواد مش في خطة الصف */
   if (c.notInPlan.length) {
     h += '<p class="muted" style="margin-top:12px">غير مقرر لهذا الصف: ' +
          c.notInPlan.map(function(s){ return esc(dispName(s.name)); }).join("، ") + '</p>';
   }
 
-  // 6) الحضور
+  /* 5) الحضور */
   h += '<div class="att">';
   if (c.att === null) {
     h += '<div class="muted">نسبة الحضور غير مسجلة في الشيت.</div>';
@@ -490,13 +493,12 @@ function renderCard(o){
   }
   h += '</div>';
 
-  // 7) ملاحظات
+  /* 6) ملاحظات */
   var notes = [];
-  if (c.fails.length) notes.push('دون المستوى في: <b>' + c.fails.map(function(x){return esc(dispName(x));}).join("، ") + '</b> — له برنامج علاجي في هذه المواد.');
   if (c.missing) notes.push('في <b>' + c.missing + '</b> مادة بدون رصد، فالنتيجة غير نهائية لحد ما تكتمل الدرجات.');
   if (c.result === "غايب") notes.push('التلميذ غايب في كل مواد المجموع.');
   if (c.attFail) notes.push('نسبة الحضور أقل من ' + CONFIG.ATT_MIN + '% — لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة.');
-  if (o.sheetResult && o.sheetResult !== c.result) notes.push('المسجل في الشيت: <b>' + esc(o.sheetResult) + '</b> (الصفحة بتحسب النتيجة من الدرجات).');
+  if (o.sheetResult && normName(o.sheetResult) !== normName(c.result)) notes.push('المسجل في الشيت: <b>' + esc(o.sheetResult) + '</b> (الصفحة بتحسب النتيجة من الدرجات).');
   if (notes.length) h += '<div class="note">' + notes.join('<br>') + '</div>';
 
   h += '<div class="actions no-print"><button class="btn btn-ghost" type="button" onclick="window.print()">طباعة النتيجة</button></div>';
