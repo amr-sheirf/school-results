@@ -232,9 +232,9 @@
 
 <section class="credits">
   <div class="container">
-    <div class="col"><div class="role">رئيس الكنترول</div></div>
-    <div class="col"><div class="role">وكيل المدرسة</div></div>
-    <div class="col"><div class="role">مدير المدرسة</div></div>
+    <div class="col"><div class="role">رئيس الكنترول</div><div class="who" id="whoControl"></div></div>
+    <div class="col"><div class="role">وكيل المدرسة</div><div class="who" id="whoDeputy"></div></div>
+    <div class="col"><div class="role">مدير المدرسة</div><div class="who" id="whoPrincipal"></div></div>
   </div>
 </section>
 
@@ -251,10 +251,15 @@
 var CONFIG = {
   SHEET_ID: "15BfAcprwjyMx2qMfA1R1B8RA74G9WhDzRHW73voRBAw",
   SHEET_NAME: "natiga",          // اسم التاب داخل الشيت
+  SCHOOL_SHEET_NAME: "بيانات المدرسة",  // ورقة ثانية ببيانات المدرسة (بيان/قيمة)
   SCHOOL: {
     ministry: "",
     department: "",
-    name: "الاستعلام عن نتيجة التلميذ"
+    name: "الاستعلام عن نتيجة التلميذ",
+    term: "",
+    control: "",
+    deputy: "",
+    principal: ""
   },
   LOGO_URL: "school-logo.png",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
@@ -597,12 +602,13 @@ function renderCard(o){
        '<div class="d">' + esc(CONFIG.SCHOOL.department) + '</div>' +
        '<div class="s">' + (CONFIG.LOGO_URL ? '<img class="print-logo" src="' + esc(CONFIG.LOGO_URL) + '" alt="">' : '') +
        '<span>' + esc(CONFIG.SCHOOL.name) + '</span></div>' +
-       '<div class="t">نتيجة التلميذ</div></div>';
+       '<div class="t">نتيجة التلميذ' + (CONFIG.SCHOOL.term ? ' — ' + esc(CONFIG.SCHOOL.term) : '') + '</div></div>';
 
   h += '<div class="card-head"><div class="avatar">' + esc(initial) + '</div><div>';
   h += '<h2>' + esc(o.name || "بدون اسم") + '</h2><div class="tags">';
   if (o.seat) h += '<span class="tag"><b>رقم الجلوس:</b> ' + esc(o.seat) + '</span>';
   if (o.klass) h += '<span class="tag"><b>الصف:</b> ' + esc(o.klass) + '</span>';
+  if (CONFIG.SCHOOL.term) h += '<span class="tag">' + esc(CONFIG.SCHOOL.term) + '</span>';
   h += '</div></div>';
   if (CONFIG.LOGO_URL) h += '<img class="card-logo" src="' + esc(CONFIG.LOGO_URL) + '" alt="شعار المدرسة">';
   h += '</div>';
@@ -671,9 +677,9 @@ function renderCard(o){
   /* 6) تذييل الكارت في الطباعة */
   h += '<div class="print-foot">' +
        '<div class="pf-grid">' +
-         '<div><div class="role">رئيس الكنترول</div></div>' +
-         '<div><div class="role">وكيل المدرسة</div></div>' +
-         '<div><div class="role">مدير المدرسة</div></div>' +
+         '<div><div class="role">رئيس الكنترول</div>' + (CONFIG.SCHOOL.control ? '<div class="who">' + esc(CONFIG.SCHOOL.control) + '</div>' : '') + '</div>' +
+         '<div><div class="role">وكيل المدرسة</div>' + (CONFIG.SCHOOL.deputy ? '<div class="who">' + esc(CONFIG.SCHOOL.deputy) + '</div>' : '') + '</div>' +
+         '<div><div class="role">مدير المدرسة</div>' + (CONFIG.SCHOOL.principal ? '<div class="who">' + esc(CONFIG.SCHOOL.principal) + '</div>' : '') + '</div>' +
        '</div>' +
        '<div class="pf-credit"><img class="dev-logo" src="logo.png" alt="" onerror="this.remove()"><span>تصميم مستر عمرو شريف</span></div>' +
        '</div>';
@@ -691,6 +697,56 @@ function setState(kind, msg){
   stateBox.innerHTML = '<div class="state ' + kind + '">' + msg + '</div>';
 }
 
+/* ---- بيانات المدرسة من ورقة ثانية في نفس الشيت (بيان/قيمة) ----
+   لو الورقة مش موجودة أو فارغة، الصفحة تفضل زي ما هي بدون أي كسر. */
+function applySchoolInfo(){
+  var m = document.getElementById("ministryText");
+  var d = document.getElementById("departmentText");
+  var n = document.getElementById("schoolNameText");
+  if (m) m.textContent = CONFIG.SCHOOL.ministry;
+  if (d) d.textContent = CONFIG.SCHOOL.department;
+  if (n) n.textContent = CONFIG.SCHOOL.name;
+  var wc = document.getElementById("whoControl");
+  var wd = document.getElementById("whoDeputy");
+  var wp = document.getElementById("whoPrincipal");
+  if (wc) wc.textContent = CONFIG.SCHOOL.control;
+  if (wd) wd.textContent = CONFIG.SCHOOL.deputy;
+  if (wp) wp.textContent = CONFIG.SCHOOL.principal;
+  if (CONFIG.SCHOOL.name && CONFIG.SCHOOL.name !== "الاستعلام عن نتيجة التلميذ") {
+    document.title = "الاستعلام عن نتيجة التلميذ — " + CONFIG.SCHOOL.name;
+  }
+}
+
+window.__schoolInfoCb = function(res){
+  try {
+    if (!res || res.status !== "ok" || !res.table) return;
+    var map = {
+      "المديرية": "ministry", "الإدارة": "department", "الادارة": "department",
+      "اسم المدرسة": "name", "المدرسة": "name",
+      "رئيس الكنترول": "control", "وكيل المدرسة": "deputy",
+      "مدير المدرسة": "principal", "الفصل الدراسي": "term"
+    };
+    (res.table.rows || []).forEach(function(r){
+      var cells = (r.c || []).map(function(c){ return c ? String(c.v == null ? "" : c.v).trim() : ""; });
+      var key = map[cells[0]];
+      if (key && cells[1]) CONFIG.SCHOOL[key] = cells[1];
+    });
+    applySchoolInfo();
+  } catch (e) { /* تجاهل: الصفحة تعمل بدون بيانات المدرسة */ }
+};
+
+function loadSchoolInfo(){
+  try {
+    var url = "https://docs.google.com/spreadsheets/d/" + CONFIG.SHEET_ID +
+              "/gviz/tq?tqx=out:json;responseHandler:__schoolInfoCb&sheet=" +
+              encodeURIComponent(CONFIG.SCHOOL_SHEET_NAME) + "&_=" + Date.now();
+    var sc = document.createElement("script");
+    sc.src = url;
+    sc.onerror = function(){};
+    document.head.appendChild(sc);
+  } catch (e) {}
+}
+
 function initUI(){
   typeSel = document.getElementById("searchType");
   input   = document.getElementById("searchValue");
@@ -699,9 +755,8 @@ function initUI(){
   stateBox= document.getElementById("stateBox");
   resultsBox = document.getElementById("results");
 
-  document.getElementById("ministryText").textContent = CONFIG.SCHOOL.ministry;
-  document.getElementById("departmentText").textContent = CONFIG.SCHOOL.department;
-  document.getElementById("schoolNameText").textContent = CONFIG.SCHOOL.name;
+  applySchoolInfo();
+  loadSchoolInfo();
   if (CONFIG.LOGO_URL) {
     var lg = document.getElementById("schoolLogo");
     lg.src = CONFIG.LOGO_URL;
