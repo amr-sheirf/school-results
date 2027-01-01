@@ -251,7 +251,7 @@
 var CONFIG = {
   SHEET_ID: "15BfAcprwjyMx2qMfA1R1B8RA74G9WhDzRHW73voRBAw",
   SHEET_NAME: "natiga",          // اسم التاب داخل الشيت
-  SCHOOL_SHEET_NAME: "ورقة-بيانات-المدرسة",  // ورقة ثانية بورقة-بيانات-المدرسة (بيان/قيمة)
+  SCHOOL_SHEET_NAME: "بيانات المدرسة",  // ورقة ثانية ببيانات المدرسة (بيان/قيمة)
   SCHOOL: {
     ministry: "",
     department: "",
@@ -697,7 +697,7 @@ function setState(kind, msg){
   stateBox.innerHTML = '<div class="state ' + kind + '">' + msg + '</div>';
 }
 
-/* ---- ورقة-بيانات-المدرسة من ورقة ثانية في نفس الشيت (بيان/قيمة) ----
+/* ---- بيانات المدرسة من ورقة ثانية في نفس الشيت (بيان/قيمة) ----
    لو الورقة مش موجودة أو فارغة، الصفحة تفضل زي ما هي بدون أي كسر. */
 function applySchoolInfo(){
   var m = document.getElementById("ministryText");
@@ -732,7 +732,7 @@ window.__schoolInfoCb = function(res){
       if (key && cells[1]) CONFIG.SCHOOL[key] = cells[1];
     });
     applySchoolInfo();
-  } catch (e) { /* تجاهل: الصفحة تعمل بدون ورقة-بيانات-المدرسة */ }
+  } catch (e) { /* تجاهل: الصفحة تعمل بدون بيانات المدرسة */ }
 };
 
 function loadSchoolInfo(){
