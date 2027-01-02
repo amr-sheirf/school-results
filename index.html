@@ -116,6 +116,7 @@
   .muted{color:var(--ink-500);font-size:.85rem;}
   .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
   .actions .btn{flex:1 1 160px;}
+  .disc{margin-top:10px;text-align:center;font-size:.78rem;color:var(--ink-500);}
 
   .site-footer{background:var(--blue-900);color:#cbd5e1;padding:14px 0;text-align:center;font-size:.82rem;margin-top:0;}
   .site-footer .v{color:#94a3b8;font-size:.76rem;margin-top:4px;}
@@ -187,6 +188,7 @@
     .print-foot .who{font-size:8pt;color:#08284f;font-weight:800;margin-top:1px;}
     .print-foot .pf-credit{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:5px;font-size:7pt;color:#5b6b80;}
     .print-foot .dev-logo{height:12pt;}
+    .disc{margin-top:5px;font-size:7pt;color:#5b6b80;text-align:center;}
   }
 </style>
 </head>
@@ -619,6 +621,7 @@ function renderCard(o){
        '</div>';
 
   h += '<div class="actions no-print"><button class="btn btn-ghost" type="button" onclick="window.print()">طباعة النتيجة</button></div>';
+  h += '<div class="disc">ملحوظة : هذه النتيجة استرشادية فقط</div>';
   h += '</div>';
   return h;
 }
