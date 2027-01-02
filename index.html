@@ -249,9 +249,8 @@
    إعدادات الصفحة — كل اللي محتاج يتغير هنا
    ========================================================================= */
 var CONFIG = {
-  SHEET_ID: "15BfAcprwjyMx2qMfA1R1B8RA74G9WhDzRHW73voRBAw",
-  SHEET_NAME: "natiga",          // اسم التاب داخل الشيت
-  SCHOOL_SHEET_NAME: "بيانات المدرسة",  // ورقة ثانية ببيانات المدرسة (بيان/قيمة)
+  /* خدمة القراءة (Apps Script). الشيت نفسه مش مشارك مع أي حد — الخدمة بس هي اللي بتقراه. */
+  API_URL: "__API_URL__",
   SCHOOL: {
     ministry: "",
     department: "",
@@ -263,7 +262,7 @@ var CONFIG = {
   },
   LOGO_URL: "school-logo.png",                  // رابط صورة الشعار (اختياري)
   ATT_MIN: 70,                   // الحد الأدنى لنسبة الحضور
-  VERSION: "2.5.7"
+  VERSION: "2.6.0"
 };
 /* ========================================================================= */
 
@@ -331,102 +330,36 @@ var COLS = null;          // خريطة الأعمدة
 var LOADING = false;
 var LOADED_AT = null;
 
-/* ---- تحميل الشيت عن طريق gviz (JSONP) ---- */
-window.google = { visualization: { Query: { setResponse: function(res){ onSheet(res); } } } };
+/* ---- طبقة البيانات ----
+   الصفحة مابقتش بتحمّل الشيت. بتسأل خدمة Apps Script (Code.gs) وهي اللي
+   بتقرا الشيت من غير ما حد يشوف اللينك، وبترجّع بيانات التلميذ المطلوب بس.
+   تحويل أعمدة الشيت بقى في السكربت. */
 
-function loadSheet(cb){
-  if (ROWS) { cb(null); return; }
-  if (LOADING) { return; }
-  LOADING = true;
+var __apiSeq = 0;
+
+function apiGet(params, cb){
+  if (!CONFIG.API_URL || CONFIG.API_URL.indexOf("__") === 0) { cb("noapi"); return; }
+  var name = "__srCb" + (++__apiSeq);
   var done = false;
-  function fail(msg){ if (done) return; done = true; LOADING = false; cb(msg); }
-  var url = "https://docs.google.com/spreadsheets/d/" + CONFIG.SHEET_ID +
-            "/gviz/tq?tqx=out:json&sheet=" + encodeURIComponent(CONFIG.SHEET_NAME) + "&_=" + Date.now();
+  var qs = Object.keys(params).map(function(k){
+    return encodeURIComponent(k) + "=" + encodeURIComponent(params[k]);
+  }).join("&");
   var sc = document.createElement("script");
-  sc.src = url;
-  sc.onerror = function(){ fail("unreachable"); };
-  window.__sheetOk = function(){ done = true; LOADING = false; cb(null); };
-  document.head.appendChild(sc);
-  setTimeout(function(){ if (!done) fail("timeout"); }, 15000);
-}
-
-function onSheet(res){
-  try {
-    if (!res || res.status !== "ok" || !res.table) { window.__sheetFail && window.__sheetFail(); return; }
-    var table = res.table;
-    var cols = table.cols.map(function(c){ return { label: clean(c && c.label), type: c && c.type }; });
-    var raw  = (table.rows || []).map(function(r){
-      return (r.c || []).map(function(c){ return c ? c.v : null; });
-    });
-    COLS = mapColumns(cols);
-    RANK = null;
-    ROWS = raw.map(function(cells){ return rowObject(cells); })
-              .filter(function(o){ return o && (o.name || o.seat); });
-    LOADED_AT = new Date();
-    if (window.__sheetOk) window.__sheetOk();
-  } catch (e) {
-    if (window.__sheetFail) window.__sheetFail();
+  function cleanup(){
+    try { delete window[name]; } catch(e){ window[name] = undefined; }
+    if (sc.parentNode) sc.parentNode.removeChild(sc);
   }
+  function finish(err, data){ if (done) return; done = true; cleanup(); cb(err, data); }
+  window[name] = function(data){ finish(null, data); };
+  sc.onerror = function(){ finish("unreachable"); };
+  sc.src = CONFIG.API_URL + (CONFIG.API_URL.indexOf("?") >= 0 ? "&" : "?") + qs +
+           "&callback=" + name + "&_=" + Date.now();
+  document.head.appendChild(sc);
+  setTimeout(function(){ finish("timeout"); }, 20000);
 }
 
-/* ---- خريطة الأعمدة من عناوين الشيت (مش من أماكنها) ---- */
-function mapColumns(cols){
-  var map = { subjects: [], name:-1, seat:-1, klass:-1, sheetResult:-1, total:-1, totalGrade:-1, totalAct:-1, att:-1 };
-  var section = "in";
-  cols.forEach(function(c, i){
-    var L = c.label;
-    if (!L) return;
-    if (/لا\s*تضاف\s*للمجموع/.test(L)) section = "out";
-    else if (/تضاف\s*للمجموع/.test(L)) section = "in";
-
-    if (/اسم/.test(L) && map.name < 0) { map.name = i; return; }
-    if (/جلوس/.test(L) && map.seat < 0) { map.seat = i; return; }
-    if (/^الصف$|^الصف\s/.test(L) && map.klass < 0) { map.klass = i; return; }
-    if (/نتيجة\s*التلميذ/.test(L) && map.sheetResult < 0) { map.sheetResult = i; return; }
-    if (/المجموع\s*الكلى|المجموع\s*الكلي/.test(L) && map.total < 0) { map.total = i; return; }
-    if (/التقدير\s*العام/.test(L) && map.totalGrade < 0) { map.totalGrade = i; map.overallGrade = i; return; }
-    if (/الإجراء\s*العام/.test(L) && map.totalAct < 0) { map.totalAct = i; return; }
-    if (/حضور/.test(L) && map.att < 0) { map.att = i; return; }
-
-    // عمود مادة: اسم المادة + المجموع  |  أو مادة خارج المجموع (اجتاز/لم يجتز)
-    if (/المجموع$/.test(L) || /اجتاز/.test(L)) {
-      var name = L.replace(/^مواد\s*اساسية\s*(لا\s*)?تضاف\s*للمجموع\s*/,"")
-                  .replace(/\s*المجموع$/,"")
-                  .replace(/\s*اجتاز\/لم\s*يجتز$/,"")
-                  .trim();
-      if (name) {
-        var gIdx = -1;
-        for (var j = i + 1; j < Math.min(i + 3, cols.length); j++) {
-          if (clean(cols[j].label) === "التقدير") { gIdx = j; break; }
-        }
-        map.subjects.push({ idx:i, gradeIdx:gIdx, name:name, kind: /اجتاز/.test(L) ? "passfail" : "mark", section: section });
-      }
-    }
-  });
-  // لو الشيت مش متقسم أقسام، نعتبر أي مادة في المجموع إلا اللي اسمها من المواد الخارجية
-  map.subjects.forEach(function(s){
-    var k = subjKey(s.name);
-    if (["re","to","ic"].indexOf(k) >= 0) s.outside = true;
-    else s.outside = (s.section === "out");
-  });
-  return map;
-}
-
-function rowObject(cells){
-  if (!COLS) return null;
-  var o = { name: clean(cells[COLS.name]), seat: clean(cells[COLS.seat]), klass: clean(cells[COLS.klass]),
-            sheetResult: clean(cells[COLS.sheetResult]), att: toNum(cells[COLS.att]),
-            overallGrade: (COLS.overallGrade >= 0 ? clean(cells[COLS.overallGrade]) : ""), subjects: {} };
-  o.seat = toAscii(o.seat).replace(/\.0+$/,"");
-  COLS.subjects.forEach(function(s){
-    var v = cells[s.idx];
-    var gv = (s.gradeIdx >= 0) ? cells[s.gradeIdx] : null;
-    /* الغياب ممكن يكون متسجل في خانة التقدير («غ») وخانة الدرجة فاضية */
-    var absent = isAbsent(v) || (clean(v) === "" && isAbsent(gv));
-    o.subjects[s.name] = { name:s.name, key:subjKey(s.name), outside:s.outside, kind:s.kind,
-                           raw:v, num: toNum(v), absent: absent };
-  });
-  return o;
+function apiError(data){
+  return !data || !data.ok;
 }
 
 /* ---- الحساب ---- */
@@ -571,6 +504,7 @@ function buildRanking(){
   });
 }
 function rankFor(o){
+  if (o && o.__rank) return o.__rank;   /* الترتيب محسوب في الخدمة على كل صف المدرسة */
   if (!RANK) buildRanking();
   var e = RANK[gradeKeyOf(o)];
   if (!e) return { state:"none", size:0, ranked:0 };
@@ -717,34 +651,16 @@ function applySchoolInfo(){
   }
 }
 
-window.__schoolInfoCb = function(res){
-  try {
-    if (!res || res.status !== "ok" || !res.table) return;
-    var map = {
-      "المديرية": "ministry", "الإدارة": "department", "الادارة": "department",
-      "اسم المدرسة": "name", "المدرسة": "name",
-      "رئيس الكنترول": "control", "وكيل المدرسة": "deputy",
-      "مدير المدرسة": "principal", "الفصل الدراسي": "term"
-    };
-    (res.table.rows || []).forEach(function(r){
-      var cells = (r.c || []).map(function(c){ return c ? String(c.v == null ? "" : c.v).trim() : ""; });
-      var key = map[cells[0]];
-      if (key && cells[1]) CONFIG.SCHOOL[key] = cells[1];
-    });
-    applySchoolInfo();
-  } catch (e) { /* تجاهل: الصفحة تعمل بدون بيانات المدرسة */ }
-};
-
 function loadSchoolInfo(){
-  try {
-    var url = "https://docs.google.com/spreadsheets/d/" + CONFIG.SHEET_ID +
-              "/gviz/tq?tqx=out:json;responseHandler:__schoolInfoCb&sheet=" +
-              encodeURIComponent(CONFIG.SCHOOL_SHEET_NAME) + "&_=" + Date.now();
-    var sc = document.createElement("script");
-    sc.src = url;
-    sc.onerror = function(){};
-    document.head.appendChild(sc);
-  } catch (e) {}
+  apiGet({ action:"school" }, function(err, data){
+    try {
+      if (err || !data || !data.ok || !data.info) return;
+      Object.keys(data.info).forEach(function(k){
+        if (data.info[k]) CONFIG.SCHOOL[k] = data.info[k];
+      });
+      applySchoolInfo();
+    } catch (e) { /* الصفحة تعمل بدون بيانات المدرسة */ }
+  });
 }
 
 function initUI(){
@@ -785,26 +701,18 @@ function initUI(){
     if (e.target !== input && !suggBox.contains(e.target)) hideSugg();
   });
 
-  var ua = navigator.userAgent;
-  window.__sheetFail = function(){ LOADING = false; setState("error", "تعذّر تحميل بيانات الشيت. تأكد إن الشيت مشارك للقراءة (أي شخص عنده الرابط) وإن اسم التاب صح."); };
 }
 
 function hideSugg(){ suggBox.style.display = "none"; suggBox.innerHTML = ""; }
 
+var SUGG_SEQ = 0;
+
 function showSugg(q){
-  loadSheet(function(err){
-    if (err || !ROWS) { hideSugg(); return; }
-    var nq = normName(q), seen = {}, list = [];
-    ROWS.forEach(function(o){
-      if (!o.name) return;
-      if (normName(o.name).indexOf(nq) < 0) return;
-      var k = o.name + "|" + o.seat;
-      if (seen[k]) return;
-      seen[k] = 1;
-      list.push(o);
-    });
-    if (!list.length) { hideSugg(); return; }
-    suggBox.innerHTML = list.slice(0, 8).map(function(o){
+  var my = ++SUGG_SEQ;
+  apiGet({ action:"suggest", q:q }, function(err, data){
+    if (my !== SUGG_SEQ) return;                      /* نتيجة قديمة وصلت متأخرة */
+    if (err || !data || !data.ok || !data.list || !data.list.length) { hideSugg(); return; }
+    suggBox.innerHTML = data.list.map(function(o){
       var meta = [];
       if (o.klass) meta.push(esc(o.klass));
       if (o.seat) meta.push("جلوس " + esc(o.seat));
@@ -824,30 +732,28 @@ function showSugg(q){
 function runSearch(exactName){
   var v = input.value.trim();
   if (!v) { setState("error", "الرجاء إدخال قيمة للبحث."); resultsBox.innerHTML = ""; return; }
+  hideSugg();
   setState("loading", "جارٍ البحث ...");
   resultsBox.innerHTML = "";
-  loadSheet(function(err){
-    if (err) { setState("error", "تعذّر تحميل بيانات الشيت. تأكد إن الشيت مشارك للقراءة (أي شخص عنده الرابط) وإن اسم التاب صح."); return; }
-    var found = [];
-    if (typeSel.value === "seat") {
-      var q = toAscii(v).replace(/\.0+$/,"").replace(/\s/g,"");
-      found = ROWS.filter(function(o){ return o.seat && o.seat.replace(/\s/g,"") === q; });
-    } else {
-      var nq = normName(v);
-      found = ROWS.filter(function(o){
-        var n = normName(o.name);
-        if (!n) return false;
-        return exactName ? n === nq : (n.indexOf(nq) >= 0);
-      });
+  var params = { action:"search", type: typeSel.value, q: v };
+  if (exactName) params.exact = "1";
+  apiGet(params, function(err, data){
+    if (err || apiError(data)) {
+      setState("error", "تعذّر الوصول لخدمة النتائج. راجع اتصالك بالإنترنت وجرّب تاني.");
+      return;
     }
-    if (!found.length) {
+    var rows = data.rows || [];
+    if (!rows.length) {
       setState("error", "مفيش نتيجة مطابقة. راجع رقم الجلوس أو اكتب جزء من الاسم.");
       return;
     }
-    if (found.length > 40) found = found.slice(0, 40);
+    rows.forEach(function(o, i){ o.__rank = (data.ranks && data.ranks[i]) || null; });
+    ROWS = rows;
+    RANK = null;
     setState("", "");
-    var head = found.length > 1 ? '<p class="muted" style="max-width:720px;margin:0 auto 10px">عدد النتائج: ' + found.length + '</p>' : "";
-    resultsBox.innerHTML = head + found.map(renderCard).join("");
+    var n = data.count || rows.length;
+    var head = n > 1 ? '<p class="muted" style="max-width:720px;margin:0 auto 10px">عدد النتائج: ' + n + '</p>' : "";
+    resultsBox.innerHTML = head + rows.map(renderCard).join("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   });
 }
