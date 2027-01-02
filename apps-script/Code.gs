@@ -5,50 +5,31 @@
  * ويجيب بيانات التلميذ المطلوب بس، فمفيش حد يقدر يفتح الشيت
  * أو يسحب الجدول كله من الصفحة.
  *
- * المواد بتتقرا من رؤوس أعمدة الشيت نفسه، واللي بيضاف للمجموع
- * بيتحدد من عناوين المجموعات في الشيت:
- *   «مواد اساسية تضاف للمجموع»  /  «مواد اساسية لا تضاف للمجموع»
- * يعني لو اتضاف عمود مادة جديد تحت أي مجموعة، بيظهر في كارت
- * النتيجة وفي شهادة الطباعة على طول من غير أي تعديل في الكود.
- *
- * طريقة تحديث النسخة المنشورة (بعد أي تعديل في الملف ده):
- *   1) Extensions (إضافات) → Apps Script
+ * طريقة التركيب (مرة واحدة):
+ *   1) افتح شيت النتيجة → Extensions (إضافات) → Apps Script
  *   2) امسح الكود اللي موجود، والصق الكود ده كله
- *   3) Save (💾)
- *   4) Deploy → Manage deployments → ✏️ (تحت Deployment اللي شغال)
- *      → Version: New version → Deploy
- *      ⚠️ من غير New deployment، عشان اللينك يفضل هو هو
+ *   3) Save (💾) وسمّي المشروع: school-results-api
+ *   4) Deploy → New deployment → نوع: Web app
+ *        Execute as: Me
+ *        Who has access: Anyone
+ *      → Deploy → Authorize access → اختار حسابك → Advanced →
+ *        Go to ... (unsafe) → Allow
+ *   5) انسخ الـ Web app URL (بينتهي بـ /exec) وحطه في API_URL
+ *      جوه index.html
  *
- * الشيت: السكربت بيقرا الشيت اللي هو مربوط بيه لو كان bound،
- * وإلا بيرجع لرقم الشيت المكتوب تحت في CONFIG.SHEET_ID.
- *
- * النهاية العظمى: افتراضيًا كل مادة من 100. لو الدرجات مش من 100،
- * ضيف سطر تحت العناوين في ورقة "natiga" مكتوب في أول خانة فيه
- * «النهاية العظمى»، وحط تحت كل مادة رقم نهايتها العظمى.
+ * ملاحظة: قواعد المواد (planFor/subjKey) هنا لازم تفضل متطابقة
+ * مع اللي في index.html، لأن الترتيب بيتحسب هنا.
  *************************************************************/
 
 var CONFIG = {
-  /* رقم شيت النتيجة. بيتستخدم لو السكربت مش مربوط بالشيت (standalone). */
   SHEET_ID: '15BfAcprwjyMx2qMfA1R1B8RA74G9WhDzRHW73voRBAw',
   DATA_SHEET: 'natiga',
   SCHOOL_SHEET: 'بيانات المدرسة',
-  DEFAULT_MAX: 100,      // النهاية العظمى لأي مادة مش مكتوب لها نهاية في الشيت
   CACHE_SECONDS: 30,     // كاش قصير: الشيت يفضل شبه حي، ومش بنقراه مع كل ضغطة زرار
   MAX_RESULTS: 40,
   MAX_SUGGEST: 8,
   VERSION: '1.0.0'
 };
-
-/* الشيت اللي السكربت مربوط بيه */
-function book_() {
-  var ss = null;
-  try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (err) {}
-  if (!ss && CONFIG.SHEET_ID) ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
-  if (!ss) {
-    throw new Error('السكربت مش مربوط بشيت. افتحه من جوه الشيت: Extensions → Apps Script');
-  }
-  return ss;
-}
 
 /* =======================  نقطة الدخول  ======================= */
 
@@ -89,8 +70,8 @@ function dataset_() {
       try { return JSON.parse(hit); } catch (err) {}
     }
   }
-  var ss = book_();
-  var sh = ss.getSheetByName(CONFIG.DATA_SHEET) || ss.getSheets()[0];
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var sh = ss.getSheetByName(CONFIG.DATA_SHEET);
   if (!sh) throw new Error('مش لاقي ورقة "' + CONFIG.DATA_SHEET + '" في الشيت');
   var values = sh.getDataRange().getValues();
   var map = buildMap_(values);
@@ -99,28 +80,6 @@ function dataset_() {
     var o = rowObject_(values[i], map);
     if (o && (o.name || o.seat)) rows.push(o);
   }
-  /* ---- خطة مواد كل صف، من الشيت نفسه ----
-     المادة بتتحسب من مواد الصف لو فيه رصد ليها عند أي تلميذ في نفس الصف.
-     كده صف بيدرس 3 مواد وصف بيدرس 7 بيشتغلوا من نفس الشيت، من غير
-     أي قايمة مواد ثابتة في الكود. */
-  var plans = {};
-  rows.forEach(function (o) {
-    var k = gradeKeyOf_(o);
-    var p = plans[k] || (plans[k] = {});
-    Object.keys(o.subjects).forEach(function (n) {
-      var s = o.subjects[n];
-      if (s.outside) return;
-      if (s.num !== null || s.absent) p[n] = 1;
-    });
-  });
-  rows.forEach(function (o) {
-    var p = plans[gradeKeyOf_(o)] || {};
-    var names = Object.keys(p);
-    o.plan = names.length ? names : Object.keys(o.subjects).filter(function (n) {
-      return !o.subjects[n].outside;
-    });
-  });
-
   var ds = { rows: rows };
   if (cache) {
     try { cache.put('ds', JSON.stringify(ds), CONFIG.CACHE_SECONDS); } catch (err) {}
@@ -129,7 +88,7 @@ function dataset_() {
 }
 
 function schoolInfo_() {
-  var ss = book_();
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
   var sh = ss.getSheetByName(CONFIG.SCHOOL_SHEET);
   if (!sh) return {};
   var values = sh.getDataRange().getValues();
@@ -215,12 +174,12 @@ function buildMap_(values) {
   }
 
   var map = { subjects: [], name: -1, seat: -1, klass: -1, sheetResult: -1, total: -1, totalGrade: -1, totalAct: -1, att: -1, overallGrade: -1 };
-  var section = 'in', sawSection = false;
+  var section = 'in';
   for (var x = 0; x < labels.length; x++) {
     var L = labels[x];
     if (!L) continue;
-    if (/لا\s*تضاف\s*للمجموع/.test(L)) { section = 'out'; sawSection = true; }
-    else if (/تضاف\s*للمجموع/.test(L)) { section = 'in'; sawSection = true; }
+    if (/لا\s*تضاف\s*للمجموع/.test(L)) section = 'out';
+    else if (/تضاف\s*للمجموع/.test(L)) section = 'in';
 
     if (/اسم/.test(L) && map.name < 0) { map.name = x; continue; }
     if (/جلوس/.test(L) && map.seat < 0) { map.seat = x; continue; }
@@ -246,33 +205,13 @@ function buildMap_(values) {
     }
   }
 
-  /* ---- اللي بيحدد مادة بتضاف للمجموع ولا لأ: عنوان المجموعة في الشيت ----
-     فيه مجموعات مكتوبة (تضاف / لا تضاف) → بنمشي عليها زي ما هي.
-     مفيش مجموعات خالص → الافتراضي: الدين والتوكاتسو وICT بره المجموع. */
   map.subjects.forEach(function (s) {
     var key = subjKey_(s.name);
-    if (sawSection) s.outside = (s.section === 'out');
-    else s.outside = (['re', 'to', 'ic'].indexOf(key) >= 0);
+    if (['re', 'to', 'ic'].indexOf(key) >= 0) s.outside = true;
+    else s.outside = (s.section === 'out');
   });
 
-  /* ---- سطر اختياري «النهاية العظمى» ----
-     لو موجود، كل مادة بتاخد نهايتها العظمى من تحت عمودها. */
-  var headEnd = (subRow >= 0 ? subRow : headerRow);
-  var maxRow = -1;
-  for (var mr = headEnd + 1; mr < Math.min(headEnd + 4, values.length); mr++) {
-    var rowVals = values[mr] || [];
-    var firstText = '';
-    for (var fc = 0; fc < rowVals.length; fc++) {
-      if (clean_(rowVals[fc]) !== '') { firstText = clean_(rowVals[fc]); break; }
-    }
-    if (/النهاية\s*العظمى|الدرجة\s*العظمى|^من$/.test(firstText)) { maxRow = mr; break; }
-  }
-  map.subjects.forEach(function (s) {
-    var mv = (maxRow >= 0) ? toNum_(values[maxRow][s.idx]) : null;
-    s.max = (mv !== null && mv > 0) ? mv : CONFIG.DEFAULT_MAX;
-  });
-
-  map.firstDataRow = Math.max(headEnd + 1, maxRow + 1);
+  map.firstDataRow = (subRow >= 0 ? subRow : headerRow) + 1;
   return map;
 }
 
@@ -293,7 +232,7 @@ function rowObject_(cells, map) {
     var absent = isAbsent_(v) || (clean_(v) === '' && isAbsent_(gv));
     o.subjects[s.name] = {
       name: s.name, key: subjKey_(s.name), outside: s.outside, kind: s.kind,
-      max: s.max, raw: (v === '' ? null : v), num: toNum_(v), absent: absent
+      raw: (v === '' ? null : v), num: toNum_(v), absent: absent
     };
   });
   return o;
@@ -387,14 +326,10 @@ function rankFor_(o, byGrade) {
   return { state: 'ranked', rank: hit.rank, tied: !!hit.tied, size: e.size, ranked: e.list.length };
 }
 
-function inPlan_(o, name) {
-  if (!o.plan || !o.plan.length) return true;
-  return o.plan.indexOf(name) >= 0;
-}
-
 function calcPct_(o) {
+  var plan = planFor_(o.klass);
   var all = Object.keys(o.subjects).map(function (n) { return o.subjects[n]; });
-  var planned = all.filter(function (s) { return !s.outside && inPlan_(o, s.name); });
+  var planned = all.filter(function (s) { return plan.counted.indexOf(s.key) >= 0; });
   var filled = planned.filter(function (s) { return s.absent || s.num !== null; });
   var missing = planned.length - filled.length;
 
@@ -406,7 +341,7 @@ function calcPct_(o) {
 
   var total = 0, max = 0, anyAbsent = false;
   filled.forEach(function (s) {
-    max += (s.max > 0 ? s.max : CONFIG.DEFAULT_MAX);
+    max += 100;
     if (s.absent) anyAbsent = true;
     else total += s.num;
   });
@@ -415,6 +350,13 @@ function calcPct_(o) {
 }
 
 /* =======================  أدوات  ======================= */
+
+function planFor_(grade) {
+  var g = String(grade || '');
+  if (/الاول|الأول|الثانى|الثاني|الثالث/.test(g)) return { counted: ['ar', 'ma', 'en'] };
+  if (/الرابع|الخامس|السادس/.test(g)) return { counted: ['ar', 'ma', 'en', 'sc', 'so'] };
+  return { counted: ['ar', 'ma', 'en', 'sc', 'so'] };
+}
 
 function subjKey_(name) {
   var n = String(name || '').replace(/[\u0640\u064B-\u0652]/g, '');
